@@ -15,7 +15,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 - Repository privacy is verified; GitHub reports the repository as private.
 - Live remote `main` and local `origin/main` point to `cde7c7cb3da7e96a0669c02d24312571de00a5c7`.
-- Local `main` contains workflow-hardening commit `746ab3d`, its status-recording follow-up, and security/OAuth commit `7b4dcff`; local commits remain ahead of the remote.
+- Local `main` includes workflow-hardening commit `746ab3d`, its status-recording follow-up, the security/OAuth fix `7b4dcff`, security status commit `da2b3cf`, and media-render fix/report `55b7f36`. These commits remain local and unpushed.
 - M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
 - Workflow credential hardening and loopback OAuth callback work are committed and verified locally; they have not yet been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
