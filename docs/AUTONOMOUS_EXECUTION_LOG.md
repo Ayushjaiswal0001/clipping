@@ -104,3 +104,9 @@
 - M4/M5 statuses are now partial based on this single sample. M3/M10 authorized-media acceptance remains blocked: the sample was never promoted from `PENDING`. Details are in [the dated verification report](real-media-verification-2026-11-28.md).
 - Complete regression suite passed with 85 tests after the renderer fix. Locked sync, Ruff lint/format, `uv lock --check`, and `git diff --check` passed.
 - Committed the renderer fix, test, report, and tracker updates locally as `55b7f36` (`Fix subtitle timing and verify real media`). No push was attempted. Updated the repository-state tracker to include the local commits.
+
+## 28 November 2026 — current remote workflow recheck
+
+- Continued to M9's remote workflow verification using read-only GitHub calls. Repository metadata and each of the eight workflow-file reads returned GitHub API 404; the connected account's repository listing returned no matching accessible repositories. Unauthenticated `git ls-remote origin refs/heads/main` returned “Repository not found.”
+- This does not establish whether the private repository was deleted or renamed. It means the current GitHub connection cannot verify remote branch/workflow state. The last verified remote state in the tracker is private `main` at `cde7c7c`, with CI run `46038844179` successful.
+- No remote write, push, or workflow dispatch was attempted. Local `main` is six commits ahead of the stale local `origin/main` ref; see [the current blocker list](../BLOCKERS.md).

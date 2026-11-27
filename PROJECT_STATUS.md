@@ -13,11 +13,10 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## Repository state
 
-- Repository privacy is verified; GitHub reports the repository as private.
-- Live remote `main` and local `origin/main` point to `cde7c7cb3da7e96a0669c02d24312571de00a5c7`.
-- Local `main` includes workflow-hardening commit `746ab3d`, its status-recording follow-up, the security/OAuth fix `7b4dcff`, security status commit `da2b3cf`, and media-render fix/report `55b7f36`. These commits remain local and unpushed.
+- The last successful GitHub check reported the repository as private and remote `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`. A current read-only recheck could not resolve the private repository (GitHub API 404; the unauthenticated Git probe also returned not found).
+- The local `origin/main` tracking ref remains at `cde7c7cb3da7e96a0669c02d24312571de00a5c7` and is stale. Local `main` will be seven commits ahead of that ref after this status update, including workflow, security/OAuth, and media-render fixes; no current remote comparison or push was possible.
 - M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
-- Workflow credential hardening and loopback OAuth callback work are committed and verified locally; they have not yet been pushed.
+- Workflow credential hardening, loopback OAuth callback, and media-render fixes are committed and verified locally; they have not yet been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
 - `git diff --check` passes (Git emits CRLF normalization warnings for README.md and SECURITY.md).
 
@@ -123,7 +122,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [x] Usage tracking.
 - [x] Job recovery foundation.
 - [x] Workflow definitions (local files only).
-- [~] Cloud deployment (workflow definitions are present and active on GitHub; only CI has been run successfully so far).
+- [~] Cloud deployment (the remote workflows were last verified on `cde7c7c`; current remote access is unavailable, and only CI has a recorded successful hosted run).
 - [!] Persistent cloud operations (Turso and media storage are not configured).
 - [!] External notifications (no destination configured).
 - [ ] Operational monitoring in a deployed environment.
@@ -131,8 +130,8 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 ## M9: Cloud deployment
 
 - [x] Commit and push verified M2–M8 implementation (`bc05e17` and `cde7c7c`).
-- [~] Push the local workflow-hardening and status commits after confirming hosted-runner execution remains within the no-charge allowance.
-- [x] Verify private repository and all eight workflows on remote `main`.
+- [!] Push local workflow-hardening, security/OAuth, status, and media-render commits (GitHub access returned 404; hosted-runner remaining allowance is also unknown).
+- [~] Verify private repository and all eight workflows on remote `main` (last verified on `cde7c7c`; current recheck returned 404 and could not confirm present state).
 - [x] Execute CI on `cde7c7c`; run `46038844179` completed successfully.
 - [!] Configure Turso secrets and verify remote read/write.
 - [!] Configure persistent media storage.

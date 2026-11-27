@@ -9,5 +9,6 @@ Only the following require account-owner setup or outside-provider action. Do no
 5. **Persistent media storage:** choose and provision a storage bucket/account if cloud media processing is required. No provider or credentials are configured, and GitHub runners do not preserve local media between jobs.
 6. **Authorized real-media test:** provide a source with documented rights for the intended account and campaign use, including recognizable people, music, and any third-party material. A NASA interview was processed locally for QA only; its rights record remains `PENDING` and it is not cleared for promotional or campaign use.
 7. **External alerts:** choose an authorized notification destination and provide credentials only if an alert channel is wanted. Current submission urgency is visible through the CLI and manual workflow only.
+8. **Current GitHub access:** reconnect or grant the GitHub integration access to `Ayushjaiswal0001/clipping` before remote workflow inspection or push. The current read-only repository and file calls returned 404, the accessible-repository list was empty, and unauthenticated `git ls-remote` returned “Repository not found.” No remote write or workflow dispatch was attempted.
 
 No other setup or purchase is required to run local tests and synthetic media checks.
