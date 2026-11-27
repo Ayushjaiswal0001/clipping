@@ -161,7 +161,7 @@ def render_candidate(
     subtitle_path.write_text(srt_text, encoding="utf-8")
     subtitle_filter = (
         f"subtitles='{_escape_filter_path(subtitle_path)}':"
-        "force_style='FontName=Arial,FontSize=34,Outline=2,Shadow=1,MarginV=250'"
+        "force_style='FontName=Arial,FontSize=10,Outline=2,Shadow=1,MarginV=36'"
     )
     video_filter = (
         f"scale={width}:{height}:force_original_aspect_ratio=increase,"
@@ -175,10 +175,11 @@ def render_candidate(
         "-loglevel",
         "error",
         "-y",
-        "-i",
-        str(source.storage_path),
+        # Reset the filtered clip timeline to zero so its SRT cue times align.
         "-ss",
         str(row[2]),
+        "-i",
+        str(source.storage_path),
         "-t",
         str(duration),
         "-vf",
@@ -427,7 +428,7 @@ def _build_srt(segments: tuple[TranscriptSegment, ...], clip_start: float, clip_
             continue
         for offset in range(0, len(words), 7):
             chunk = words[offset : offset + 7]
-            text = _wrap_words("".join(word.text for word in chunk), max_chars=36)
+            text = _wrap_words("".join(word.text for word in chunk), max_chars=28)
             start = max(chunk[0].start, clip_start) - clip_start
             end = min(chunk[-1].end, clip_end) - clip_start
             if text and end > start:

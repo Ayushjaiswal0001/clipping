@@ -66,7 +66,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [x] Rights records.
 - [x] Quota checks.
 - [x] Synthetic ingestion verification.
-- [!] Real authorized source-media verification (no authorized real test video was supplied or processed).
+- [!] Real authorized source-media verification (a NASA API sample was processed locally for QA with rights state `PENDING`; campaign/commercial reuse permission for its identifiable person was not established).
 - [ ] Cloud source ingestion.
 - [!] Persistent cloud media storage (provider and credentials not configured).
 
@@ -77,9 +77,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [x] Candidate generation.
 - [x] Explainable clip scoring foundation.
 - [x] Synthetic end-to-end test.
-- [ ] Real-media accuracy verification.
-- [ ] Real speaker and context quality evaluation.
-- [ ] Representative real-media clip testing.
+- [~] Real-media accuracy verification (one caption-based CPU Whisper comparison; see [the dated report](docs/real-media-verification-2026-11-28.md)).
+- [~] Real speaker and context quality evaluation (one interview sample; no independent human or speaker evaluation).
+- [~] Representative real-media clip testing (one selected clip only; the representative set remains incomplete).
 
 ## M5: Video rendering
 
@@ -88,9 +88,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [x] Subtitle generation.
 - [x] Output validation.
 - [x] Synthetic rendering test.
-- [~] Visual quality verification (synthetic output was validated; varied real footage was not reviewed).
-- [ ] Varied real-footage crop testing.
-- [ ] Real subtitle readability review.
+- [~] Visual quality verification (one 1080×1920 NASA sample render was frame-reviewed; see [the dated report](docs/real-media-verification-2026-11-28.md)).
+- [~] Varied real-footage crop testing (one 16:9 source only; more subjects and compositions remain to be tested).
+- [~] Real subtitle readability review (one sample checked after fixing seek alignment and style; independent review remains open).
 
 ## M6: Instagram
 
@@ -143,13 +143,13 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## M10: Final production verification
 
-- [!] Real authorized video end-to-end test.
+- [!] Real authorized video end-to-end test (local NASA QA remains rights-pending; no authorized account-use source was verified).
 - [ ] At least three representative clips where source material permits.
-- [ ] Rendering quality audit on representative real footage.
+- [~] Rendering quality audit on representative real footage (one source/clip reviewed; the representative set remains open).
 - [ ] Database recovery test against remote Turso.
 - [ ] Storage recovery test against configured cloud storage.
 - [ ] Workflow reliability test in GitHub Actions.
-- [~] Security review (local secret-pattern scan and safeguards checked; no formal full security audit performed).
+- [~] Security review (local code review and managed Standard scan completed; Daybreak access and some GitHub security-control views were unavailable).
 - [~] Resource and quota audit (local quota checks exist; cloud limits remain unverified).
 - [~] Documentation (local operating and integration documentation exists; production setup remains blocked).
 - [ ] Clean-machine setup verification.

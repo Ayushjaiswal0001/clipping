@@ -359,8 +359,45 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertIsNotNone(first[0].score)
         self.assertEqual(first[0].quality_status, "READY")
 
-    def test_vertical_render_is_valid_and_idempotent(self):
-        source = self.ingest()
+    def test_vertical_render_keeps_subtitles_visible_after_nonzero_seek(self):
+        solid_sample = self.root / "solid-color-test.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=red:size=640x360:rate=30",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=44100",
+                "-t",
+                "8",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                str(solid_sample),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        source = ingest_local_video(
+            self.database,
+            solid_sample,
+            storage_root=self.storage,
+            authorization_status="AUTHORIZED",
+            authorization_evidence="Solid-color synthetic test video generated locally.",
+            rights_confirmed=True,
+        )
         transcript_segment = {
             "start": 0.0,
             "end": 7.5,
@@ -378,7 +415,7 @@ class MediaPipelineTests(unittest.TestCase):
             connection.execute(
                 "INSERT INTO clip_candidates (id, source_id, start_seconds, end_seconds, "
                 "transcript_text, score, score_components_json, quality_status) "
-                "VALUES ('candidate-1', ?, 0, 7.5, ?, 80, '{}', 'READY')",
+                "VALUES ('candidate-1', ?, 4, 7.5, ?, 80, '{}', 'READY')",
                 (source.source_id, transcript_segment["text"]),
             )
             connection.commit()
@@ -398,6 +435,31 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(rendered.validation.audio_codec, "aac")
         self.assertTrue(rendered.thumbnail_path.is_file())
         self.assertTrue(rendered.publishing_ready)
+        frame = subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-ss",
+                "1",
+                "-i",
+                str(rendered.output_path),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            check=True,
+            capture_output=True,
+        ).stdout
+        self.assertEqual(len(frame), 270 * 480)
+        subtitle_zone = frame[360 * 270 : 460 * 270]
+        self.assertGreater(sum(pixel > 200 for pixel in subtitle_zone), 50)
         again = render_candidate(
             self.database,
             "candidate-1",

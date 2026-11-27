@@ -28,6 +28,11 @@ All notable project changes are recorded here. M2–M8 foundations are on privat
 
 ## Unreleased — 28 November 2026
 
+### M3–M5 verification
+
+- Ran one documented NASA Image and Video Library sample through local ingestion, CPU transcription, scene analysis, candidate generation, and 1080×1920 rendering. Rights remain `PENDING`; the sample is not cleared for campaign or promotional reuse. Measurements and limitations are recorded in `docs/real-media-verification-2026-11-28.md`.
+- Fixed clip-relative subtitle timing for nonzero seek positions, reduced subtitle size and moved captions into the lower safe area, and added a rendered-pixel regression test.
+
 ### Security
 
 - Escaped terminal control and bidirectional-format characters from campaign names in discovery and ranking output.
