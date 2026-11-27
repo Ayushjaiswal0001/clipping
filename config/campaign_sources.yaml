@@ -1,14 +1,18 @@
-# Candidate services only. No adapters are implemented or enabled in M1.
+# Discovery is read-only. Campaign joining and submission remain manual.
 sources:
   - id: content-rewards
-    enabled: false
-    implementation_status: NOT_IMPLEMENTED
+    enabled: true
+    discovery_method: public-discover-html
+    discovery_status: READ_ONLY
+    unsupported_operations: [join, source_download, submission, metrics, rewards]
   - id: clipster
     enabled: false
-    implementation_status: NOT_IMPLEMENTED
+    implementation_status: NOT_SUPPORTED
+    reason: No public API documented; terms restrict reverse engineering and competing use.
   - id: vyro
     enabled: false
-    implementation_status: NOT_IMPLEMENTED
+    implementation_status: NOT_SUPPORTED
+    reason: Creator terms prohibit scraping and unauthorized data collection.
   - id: bloxg
     enabled: false
     implementation_status: NOT_IMPLEMENTED

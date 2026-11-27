@@ -17,6 +17,13 @@ dependencies = [
 dev = [
   "ruff>=0.14,<1",
 ]
+processing = [
+  "faster-whisper>=1.1,<2",
+  "av>=11,<19",
+]
+integrations = [
+  "cryptography>=44,<47",
+]
 
 [project.scripts]
 clipforge = "clipforge.cli:main"

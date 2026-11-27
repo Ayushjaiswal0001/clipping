@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +38,7 @@ class Settings:
     analytics_enabled: bool = False
     submission_enabled: bool = False
     daily_reel_limit: int = 3
+    instagram_target_username: str = "clipnest7876"
 
     def __post_init__(self) -> None:
         if bool(self.database_url) != bool(self.database_auth_token):
@@ -51,6 +53,10 @@ class Settings:
         object.__setattr__(self, "log_level", normalized_level)
         if not 0 <= self.daily_reel_limit <= 3:
             raise ConfigurationError("CLIPFORGE_DAILY_REEL_LIMIT must be between 0 and 3")
+        username = self.instagram_target_username.lstrip("@").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username):
+            raise ConfigurationError("CLIPFORGE_INSTAGRAM_TARGET_USERNAME is invalid")
+        object.__setattr__(self, "instagram_target_username", username)
 
     @classmethod
     def from_env(
@@ -103,6 +109,9 @@ class Settings:
                 default=False,
             ),
             daily_reel_limit=daily_limit,
+            instagram_target_username=env.get(
+                "CLIPFORGE_INSTAGRAM_TARGET_USERNAME", "clipnest7876"
+            ),
         )
 
     @property

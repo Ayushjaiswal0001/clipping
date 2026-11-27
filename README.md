@@ -1,60 +1,80 @@
 # ClipForge Engine
 
-ClipForge is being built in milestones. This repository currently contains the M0 audit and M1 application foundation. It does not yet discover campaigns, process video, submit campaign entries, or publish Instagram Reels.
+ClipForge is a rights-aware workflow for public campaign discovery, local video processing, vertical rendering, and guarded Instagram integration.
 
-## Current state
+## Verified state (27 November 2026)
 
-- M0 repository audit: complete. The supplied workspace was empty and had no Git repository or existing implementation.
-- M1 foundation: configuration, safe logging, local/Turso database connection, initial schema migration, CLI, and CI are implemented.
-- Intended Instagram destination: `@clipnest7876` (`https://www.instagram.com/clipnest7876/`). This identifies the target account only; no account authorization or publishing integration exists yet.
-- Publishing, discovery, production, analytics, dashboard, and campaign adapters are not implemented. Publishing and all other automation switches default to disabled.
+The private GitHub repository is still at the M1 baseline commit `fbd3cc0`. M2 through M8 implementation changes are in the local working tree and have not been committed or pushed.
 
-See [docs/m0-audit.md](docs/m0-audit.md) for the audit record and [SECURITY.md](SECURITY.md) for security boundaries.
+| Area | What works locally | What is still external or disabled |
+|---|---|---|
+| M2 campaigns | Read-only Content Rewards listing/detail/terms adapter; normalized evidence; fail-closed eligibility and scoring; expiry checks; urgent manual-submission task tracking | Current public page details are client-rendered beyond the static adapter response. Two campaigns remain `UNKNOWN`; no campaign is joined |
+| M3 sources | Local file validation, ffprobe metadata, SHA-256 deduplication, local copy, explicit rights state | No URL downloader, cloud drive connector, or persistent object storage |
+| M4 processing | Optional faster-whisper CPU INT8 transcription, timestamped words, FFmpeg scene/silence analysis, explainable heuristic candidates | Speaker diarization, semantic/topic model, and automated safety review are not implemented |
+| M5 rendering | FFmpeg vertical MP4 render, captions, thumbnail, ffprobe validation and synthetic end-to-end tests | No face-aware crop or remote asset storage |
+| M6 Instagram | Current Instagram Login OAuth primitives, encrypted token persistence, mocked publishing flow, kill switch and account/approval gates | No Meta app credentials, callback server, real account authorization, or live API request; publishing remains disabled |
+| M7 submissions/revenue | Manual submission preparation and monitoring; evidence-backed reward ledger | No Content Rewards submission API or automatic submission; withdrawals stay manual |
+| M8 operations | Quotas, job retries/recovery, locks, metrics snapshots, usage/report CLI, Actions workflows | No verified Turso credentials, external alerts, persistent media storage, or production schedule enabled |
 
-## Requirements
+No campaign has been joined, no post submitted, no Instagram post published, and no paid AI API is used.
 
-- Python 3.12
-- `uv`
+## Setup
 
-The local SQLite database is used when `TURSO_DATABASE_URL` is unset. For a remote Turso database, set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the application fails closed if only one is set. Database credentials are read from the environment and are never written to the application tables.
-
-## Set up locally
+Requirements: Python 3.12, `uv`, and FFmpeg/ffprobe on `PATH`.
 
 ```powershell
-uv sync --extra dev
-uv run clipforge config check
-uv run clipforge db migrate
-uv run clipforge db status
-uv run python -m unittest discover -s tests -v
-uv run ruff check .
+uv sync --locked --extra dev --extra processing --extra integrations
+uv run --locked clipforge setup
+uv run --locked clipforge doctor
+uv run --locked clipforge health
+uv run --locked clipforge config check
 ```
 
-By default, local state is stored at `.data/clipforge.db`. Override this with `CLIPFORGE_DATABASE_PATH`.
+By default the SQLite database is `.data/clipforge.db`. `.env.example` documents supported environment names, but the application does not automatically load a `.env` file. Set values in the process environment or your approved secret manager.
 
-## Runtime switches
+For persistent remote access, set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the application rejects a partial pair. GitHub Actions workflows require repository secrets with those exact names. Neither secret is currently configured for this repository, so only local SQLite has been verified.
 
-All automation switches default to `false`:
+## Campaign discovery
 
-| Variable | Default | Current scope |
-|---|---:|---|
-| `CLIPFORGE_DISCOVERY_ENABLED` | `false` | Reserved for M2 |
-| `CLIPFORGE_PRODUCTION_ENABLED` | `false` | Reserved for M3/M4 |
-| `CLIPFORGE_PUBLISHING_ENABLED` | `false` | Reserved for M5 |
-| `CLIPFORGE_ANALYTICS_ENABLED` | `false` | Reserved for M7 |
-| `CLIPFORGE_SUBMISSION_ENABLED` | `false` | Reserved for M6 |
-| `CLIPFORGE_DAILY_REEL_LIMIT` | `3` | Configuration only; publishing is not implemented |
+```powershell
+uv run --locked clipforge campaigns refresh
+uv run --locked clipforge campaigns rank
+uv run --locked clipforge campaigns monitor
+```
 
-The flags are configuration safeguards, not claims that those workflows exist. Do not enable a switch until its milestone is implemented and verified.
+Discovery reads public Content Rewards pages and terms only. It does not call `/api/`, join campaigns, download campaign assets, submit posts, or publish. Details unavailable to the static public-page adapter remain unknown. See [the M2 notes](docs/m2-campaign-discovery.md) and the [27 November campaign review](docs/campaign-review-2026-11-27.md).
 
-## CLI
+## Local source and media workflow
 
-- `clipforge config check` validates environment configuration without printing credentials.
-- `clipforge db migrate` applies versioned SQL migrations.
-- `clipforge db status` reports the selected database mode and applied schema versions.
-- `clipforge health` verifies connectivity and whether the initial schema is present.
+Only use a local video you own or are authorized to process. Ingestion defaults to rights `PENDING`; the evidence flags are an explicit operator attestation, not an automated rights check.
 
-The database migration is idempotent and can be safely rerun after an interrupted setup. CI runs unit tests and Ruff with read-only repository permissions and does not receive production secrets.
+```powershell
+uv run --locked clipforge sources add .\media\authorized-video.mp4 --rights-confirmed --evidence "Describe the license or authorization"
+uv run --locked clipforge sources inspect <source-id>
+uv run --locked clipforge process <source-id> --model small
+uv run --locked clipforge scenes detect <source-id>
+uv run --locked clipforge clips generate <source-id> --minimum-seconds 8 --maximum-seconds 60
+uv run --locked clipforge clips list --source-id <source-id>
+uv run --locked clipforge render <candidate-id>
+uv run --locked clipforge validate <rendered-file.mp4>
+```
 
-## Milestones
+The first `small` model run downloads open-source weights from Hugging Face; inference runs locally on CPU with INT8. The media pipeline has been exercised on locally generated synthetic speech/video. It has not been run against user-provided footage.
 
-The next planned milestone is M2: implement and verify the first campaign discovery adapter using only a platform-supported integration method.
+## Safe checks
+
+```powershell
+uv lock --check
+uv sync --locked --extra dev --extra processing --extra integrations
+uv run --locked python -m unittest discover -s tests -v
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+```
+
+`tests.test_pipeline` performs local FFmpeg integration tests. The separate CPU smoke run used locally generated Windows TTS and the cached `Systran/faster-whisper-small` model; no external media was used.
+
+## Safety defaults
+
+All automation switches default to `false`. Instagram publishing also requires a database kill switch to be disabled, an authorized matching account, valid encrypted credential, eligible campaign, rights evidence, approved render, and approval record. CLI `publish --execute` is currently guarded and does not send a real request. Campaign submission is manual-only.
+
+See [Architecture](ARCHITECTURE.md), [Security](SECURITY.md), [Deployment](DEPLOYMENT.md), [Operations](OPERATIONS.md), and [Blockers](BLOCKERS.md).
