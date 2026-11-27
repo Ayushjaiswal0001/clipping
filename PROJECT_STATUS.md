@@ -152,7 +152,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [~] Resource and quota audit (local quota checks exist; cloud limits remain unverified).
 - [~] Documentation (local operating and integration documentation exists; production setup remains blocked).
 - [~] Clean-machine setup verification (fresh isolated Python environment and package cache passed on this Windows host; see [the verification report](docs/clean-setup-verification-2026-11-28.md); a separate host/account remains untested).
-- [ ] Final production-readiness report.
+- [x] Final production-readiness report (decision is **NOT PRODUCTION READY**; unresolved acceptance blockers are listed in [the report](docs/production-readiness-report-2026-11-28.md)).
 
 ## Current external blockers
 

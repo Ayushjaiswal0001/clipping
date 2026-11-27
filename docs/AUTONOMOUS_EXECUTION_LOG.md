@@ -117,3 +117,9 @@
 - Explicitly unset Turso credentials and disabled publishing/production/submission. ClipForge setup applied all five migrations; doctor, health, and `config check` passed against a new SQLite database. FFmpeg and ffprobe were available.
 - All 85 tests, Ruff lint/format, and `uv lock --check` passed in the isolated environment. No GitHub workflow, remote database, Meta, campaign, or publishing operation was performed.
 - M10 clean-machine status is partial because the environment shares this Windows host and its FFmpeg installation. Details are in [the clean setup report](clean-setup-verification-2026-11-28.md).
+
+## 28 November 2026 — production readiness assessment
+
+- Added [the production-readiness report](production-readiness-report-2026-11-28.md) based on committed source, test results, security findings, and current access checks.
+- Decision: **NOT PRODUCTION READY**. Local tests and setup pass, but campaign eligibility, authorized reuse rights, Meta authorization, Turso, media storage, current GitHub access, runner allowance, and cloud execution remain unresolved.
+- No publishing, joining, submissions, remote database write, push, or workflow dispatch was performed.
