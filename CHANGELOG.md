@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. Changes in the current section are local and have not been committed or pushed.
+All notable project changes are recorded here. The current implementation is committed locally as `bc05e17` and has not yet been pushed.
 
 ## Unreleased — 27 November 2026
 

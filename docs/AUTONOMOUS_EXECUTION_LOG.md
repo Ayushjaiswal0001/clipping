@@ -8,6 +8,15 @@
 - Rechecked repository state: `main` and `origin/main` remain at `fbd3cc0`; M2–M8 changes remain uncommitted and unpushed. No generated `.data`, virtual environment, or cache files appeared in Git status.
 - No application code changed in this documentation update, so the previously recorded 65-test, Ruff, and lockfile results remain the latest code verification; tests were not rerun for documentation-only changes.
 
+## 27 November 2026 — local consolidation
+
+- Reviewed the staged M2–M8 implementation and documentation; `.data/`, `.venv/`, and `.ruff_cache/` are ignored and not tracked.
+- Fixed Markdown trailing whitespace found by the staged diff check. `git diff --cached --check` then passed.
+- Created local commit `bc05e17` (`Implement ClipForge M2-M8 foundations`), preserving the M1 commit in history. No secrets or generated local state were added.
+- The commit is not yet pushed. GitHub workflow availability and any remote Actions run remain unverified.
+- Attempted `gh repo view`, GitHub repository metadata lookup, Actions secret listing, and `git push --dry-run`; each returned HTTP 404/“Repository not found” for `Ayushjaiswal0001/clipping`. No remote write was attempted. The existing local `origin/main` tracking ref still shows `fbd3cc0`, which is not a fresh remote check.
+- Updated `PROJECT_STATUS.md` and `BLOCKERS.md` to record the access blocker and separate local commit evidence from remote deployment status.
+
 ## 27 November 2026 — continuation from M1 baseline
 
 ### Repository and baseline

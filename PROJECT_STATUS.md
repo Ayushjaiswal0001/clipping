@@ -13,8 +13,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## Repository state
 
-- Repository is private; `main` and `origin/main` currently point to `fbd3cc0` (M1 baseline).
-- M2–M8 implementation is present in the local working tree, uncommitted and unpushed.
+- Repository privacy was confirmed in an earlier check; visibility could not be rechecked now because GitHub returned 404.
+- Local `main` contains commit `bc05e17` (`Implement ClipForge M2-M8 foundations`). The cached `origin/main` ref remains at `fbd3cc0`; the live remote state could not be refreshed.
+- The M2–M8 implementation is committed locally but has not been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
 - `git diff --check` passes (Git emits CRLF normalization warnings for README.md and SECURITY.md).
 
@@ -117,8 +118,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## M9: Cloud deployment
 
-- [ ] Commit and push verified M2–M8 changes.
-- [!] Verify GitHub workflow availability (workflow files remain local until pushed).
+- [x] Commit verified M2–M8 changes locally (`bc05e17`).
+- [!] Push changes to GitHub (repository API and `git push --dry-run` both returned 404; repository access or URL needs confirmation).
+- [!] Verify GitHub workflow availability (workflow files remain local until a successful push).
 - [!] Configure Turso secrets and verify remote read/write.
 - [!] Configure persistent media storage.
 - [ ] Verify cloud media read/write.
@@ -142,9 +144,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## Current external blockers
 
-1. Turso account/database credentials and remote read/write verification.
-2. Persistent cloud media storage configuration and credentials.
-3. Commit and push the local M2–M8 changes before GitHub can see their workflows.
+1. GitHub repository access: the API and remote dry-run push currently return 404; confirm the repository path and authenticate an account with access before pushing.
+2. Turso account/database credentials and remote read/write verification.
+3. Persistent cloud media storage configuration and credentials.
 4. An owner-authorized real video and rights evidence for representative end-to-end testing.
 5. Meta app configuration and Instagram account authorization.
 6. Content Rewards account eligibility, gated campaign rules, and rights evidence.
@@ -152,10 +154,10 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 ## Next priorities
 
-1. Review and protect the existing implementation; prepare a clean commit without including generated data or secrets.
-2. Confirm whether a permitted official method can retrieve detailed campaign data; preserve `UNKNOWN` until then.
-3. Configure Turso secrets and run the remote read/write smoke workflow.
-4. Run the pipeline using owner-authorized media when supplied.
-5. Configure and verify persistent media storage and quotas.
-6. Deploy and execute safe cloud workflows.
-7. Complete security and reliability verification before enabling any real publishing.
+1. [x] Review and protect the existing implementation; commit `bc05e17` excludes ignored generated data and contains no credentials.
+2. Restore authenticated GitHub access, confirm the repository is private, push the local commit, and verify workflow availability.
+3. Confirm whether a permitted official method can retrieve detailed campaign data; preserve `UNKNOWN` until then.
+4. Configure Turso secrets and run the remote read/write smoke workflow.
+5. Run the pipeline using owner-authorized media when supplied.
+6. Configure and verify persistent media storage and quotas.
+7. Deploy and execute safe cloud workflows; complete security and reliability verification before enabling any real publishing.
