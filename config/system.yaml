@@ -1,0 +1,12 @@
+version: 1
+timezone: Asia/Kolkata
+daily_reel_limit: 3
+minimum_campaign_score: 75
+instagram_target_username: clipnest7876
+instagram_target_url: https://www.instagram.com/clipnest7876/
+automation:
+  discovery_enabled: false
+  production_enabled: false
+  publishing_enabled: false
+  analytics_enabled: false
+  submission_enabled: false

@@ -1,0 +1,14 @@
+# Candidate services only. No adapters are implemented or enabled in M1.
+sources:
+  - id: content-rewards
+    enabled: false
+    implementation_status: NOT_IMPLEMENTED
+  - id: clipster
+    enabled: false
+    implementation_status: NOT_IMPLEMENTED
+  - id: vyro
+    enabled: false
+    implementation_status: NOT_IMPLEMENTED
+  - id: bloxg
+    enabled: false
+    implementation_status: NOT_IMPLEMENTED

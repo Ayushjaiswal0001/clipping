@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clipforge-engine"
+version = "0.1.0"
+description = "A rights-aware foundation for campaign-compliant short-form video production."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = [
+  "turso_serverless>=0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "ruff>=0.14,<1",
+]
+
+[project.scripts]
+clipforge = "clipforge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clipforge"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

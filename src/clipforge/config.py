@@ -1,0 +1,110 @@
+"""Typed environment configuration with fail-closed automation defaults."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+class ConfigurationError(ValueError):
+    """Raised when environment configuration is invalid or incomplete."""
+
+
+def _parse_bool(name: str, raw_value: str | None, *, default: bool) -> bool:
+    if raw_value is None:
+        return default
+    value = raw_value.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ConfigurationError(f"{name} must be one of true/false, yes/no, on/off, or 1/0")
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    """Runtime settings; secret fields are excluded from repr output."""
+
+    database_url: str | None = None
+    database_auth_token: str | None = field(default=None, repr=False)
+    database_path: Path = Path(".data/clipforge.db")
+    log_level: str = "INFO"
+    discovery_enabled: bool = False
+    production_enabled: bool = False
+    publishing_enabled: bool = False
+    analytics_enabled: bool = False
+    submission_enabled: bool = False
+    daily_reel_limit: int = 3
+
+    def __post_init__(self) -> None:
+        if bool(self.database_url) != bool(self.database_auth_token):
+            raise ConfigurationError(
+                "TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be configured together"
+            )
+        if self.database_url and not self.database_url.startswith(("libsql://", "https://")):
+            raise ConfigurationError("TURSO_DATABASE_URL must use libsql:// or https://")
+        normalized_level = self.log_level.upper()
+        if normalized_level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
+            raise ConfigurationError("CLIPFORGE_LOG_LEVEL must be a standard logging level")
+        object.__setattr__(self, "log_level", normalized_level)
+        if not 0 <= self.daily_reel_limit <= 3:
+            raise ConfigurationError("CLIPFORGE_DAILY_REEL_LIMIT must be between 0 and 3")
+
+    @classmethod
+    def from_env(
+        cls,
+        environ: Mapping[str, str] | None = None,
+        *,
+        project_root: Path | None = None,
+    ) -> Settings:
+        """Build validated settings from environment variables."""
+        env = os.environ if environ is None else environ
+        root = Path.cwd() if project_root is None else project_root
+        path_value = env.get("CLIPFORGE_DATABASE_PATH", ".data/clipforge.db")
+        database_path = Path(path_value).expanduser()
+        if not database_path.is_absolute():
+            database_path = root / database_path
+
+        try:
+            daily_limit = int(env.get("CLIPFORGE_DAILY_REEL_LIMIT", "3"))
+        except ValueError as exc:
+            raise ConfigurationError("CLIPFORGE_DAILY_REEL_LIMIT must be an integer") from exc
+
+        return cls(
+            database_url=env.get("TURSO_DATABASE_URL") or None,
+            database_auth_token=env.get("TURSO_AUTH_TOKEN") or None,
+            database_path=database_path,
+            log_level=env.get("CLIPFORGE_LOG_LEVEL", "INFO"),
+            discovery_enabled=_parse_bool(
+                "CLIPFORGE_DISCOVERY_ENABLED",
+                env.get("CLIPFORGE_DISCOVERY_ENABLED"),
+                default=False,
+            ),
+            production_enabled=_parse_bool(
+                "CLIPFORGE_PRODUCTION_ENABLED",
+                env.get("CLIPFORGE_PRODUCTION_ENABLED"),
+                default=False,
+            ),
+            publishing_enabled=_parse_bool(
+                "CLIPFORGE_PUBLISHING_ENABLED",
+                env.get("CLIPFORGE_PUBLISHING_ENABLED"),
+                default=False,
+            ),
+            analytics_enabled=_parse_bool(
+                "CLIPFORGE_ANALYTICS_ENABLED",
+                env.get("CLIPFORGE_ANALYTICS_ENABLED"),
+                default=False,
+            ),
+            submission_enabled=_parse_bool(
+                "CLIPFORGE_SUBMISSION_ENABLED",
+                env.get("CLIPFORGE_SUBMISSION_ENABLED"),
+                default=False,
+            ),
+            daily_reel_limit=daily_limit,
+        )
+
+    @property
+    def uses_remote_database(self) -> bool:
+        return self.database_url is not None
