@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The current implementation is committed locally as `bc05e17` and has not yet been pushed.
+All notable project changes are recorded here. The M2–M8 implementation is on private `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; the latest workflow hardening below is local and not yet pushed.
 
 ## Unreleased — 27 November 2026
 
@@ -16,9 +16,10 @@ All notable project changes are recorded here. The current implementation is com
 
 - Constrained the optional PyAV dependency to versions compatible with the tested faster-whisper release.
 - Corrected the default render path and source quota accounting behavior.
+- Set all eight GitHub checkouts to `persist-credentials: false` and added workflow safety regression tests.
 
 ### Verification
 
 - 65 tests passed; Ruff lint and format checks passed; `uv lock --check` passed.
 - Synthetic CPU transcription and FFmpeg processing/render validation completed.
-- Remote Turso, Meta authorization/publishing, campaign eligibility, and GitHub workflow execution remain unverified.
+- The remote CI workflow passed on `cde7c7c`; other hosted jobs were not dispatched. Remote Turso, Meta authorization/publishing, and campaign eligibility remain unverified.

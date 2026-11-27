@@ -1,5 +1,17 @@
 # Autonomous execution log
 
+## 27 November 2026 — remote verification and workflow hardening
+
+- Switched `gh` to the already configured owner account after finding the shell-level `GITHUB_TOKEN` override selected a similarly named but different account.
+- Verified repository `Ayushjaiswal0001/clipping` is private. Live remote `main` is `cde7c7cb3da7e96a0669c02d24312571de00a5c7`, matching local `origin/main`.
+- Verified all eight workflows are active on GitHub and Actions is enabled. Repository Actions settings report all actions allowed and SHA pinning not enforced; every action reference in this repository is pinned to a full commit SHA.
+- Verified repository Actions secrets and variables are empty. Scheduled job bodies are gated by `CLIPFORGE_AUTOMATION_ENABLED=true`, so schedules are currently dormant.
+- Verified push-triggered CI run `46038844179` for `cde7c7c` completed successfully. No other manual workflow was dispatched.
+- The account billing page displayed zero billed usage through the current date, but the Actions-specific remaining included allowance could not be retrieved: the billing API requires the OAuth `user` scope, which was not added. More hosted runs are held to protect the zero-budget constraint.
+- Set `persist-credentials: false` on all eight `actions/checkout` steps. The official checkout action documents `true` as its default. Added six regression tests covering permissions, pinned refs, credential persistence, disabled publishing/submissions, automation gates, and manual-only deadline monitoring.
+- Verification: 71 full-suite tests passed; Ruff lint/format and `uv lock --check` passed after fixing a new test import-order issue; all eight workflow files parsed as YAML; `git diff --check` passed.
+- A repository scan found no user-authorized real video source. Real-media verification, Turso, persistent media storage, and Meta authorization remain blocked or unavailable. The workflow hardening is committed locally but not pushed pending Actions allowance verification.
+
 ## 27 November 2026 — permanent project instructions and status tracker
 
 - Added `CODEX.md` from the owner-provided permanent engineering instructions.
