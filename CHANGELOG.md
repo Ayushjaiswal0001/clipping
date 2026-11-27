@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The M2–M8 implementation is on private `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; the latest workflow hardening below is local and not yet pushed.
+All notable project changes are recorded here. M2–M8 foundations are on private remote `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; local workflow hardening and OAuth callback work remain ahead of that remote while private Actions allowance is unverified.
 
 ## Unreleased — 27 November 2026
 
@@ -11,6 +11,7 @@ All notable project changes are recorded here. The M2–M8 implementation is on 
 - CPU transcription, scene/silence analysis, candidate scoring, vertical rendering, subtitle generation, and output validation foundations.
 - Mock-tested, disabled-by-default Meta integration interfaces; submission, ledger, reporting, recovery, and GitHub workflow foundations.
 - Project instructions, evidence-based status tracking, integration documentation, and external blocker records.
+- An owner-initiated, loopback-only Instagram OAuth callback server and CLI flow. It stores a credential only after verified scopes, target username, and professional account type.
 
 ### Changed
 
@@ -20,6 +21,22 @@ All notable project changes are recorded here. The M2–M8 implementation is on 
 
 ### Verification
 
-- 65 tests passed; Ruff lint and format checks passed; `uv lock --check` passed.
+- 79 tests passed; Ruff lint and format checks passed; `uv lock --check` passed.
 - Synthetic CPU transcription and FFmpeg processing/render validation completed.
 - The remote CI workflow passed on `cde7c7c`; other hosted jobs were not dispatched. Remote Turso, Meta authorization/publishing, and campaign eligibility remain unverified.
+- The local OAuth callback was exercised over loopback HTTP with mocked Meta responses. No real authorization was initiated, and publishing remains disabled.
+
+## Unreleased — 28 November 2026
+
+### Security
+
+- Escaped terminal control and bidirectional-format characters from campaign names in discovery and ranking output.
+- Bounded public campaign HTML by nesting depth and node count, and changed tree traversal and text extraction to iterative algorithms. Oversized structures now return an invalid-response status; oversized terms remain unknown.
+- Updated `cryptography` to 50.0.2 after current OSV and PyPI advisory scans found affected versions in the previous 46.0.7 lock. The refreshed locked dependency set has no known vulnerabilities in either feed as of this review.
+- Added an absolute request deadline, request-size bound, and one-request connection close to the loopback OAuth server after manual review found that a slow local client could otherwise stall its synchronous HTTP handler.
+- Finalized a static security review. The two managed-scan findings and one OAuth timeout issue found in manual follow-up were fixed with regression tests. Live Meta/Turso/Content Rewards verification and GitHub branch-protection/security-alert inspection remain unavailable.
+
+### Verification
+
+- Full regression suite: 85 tests passed. Ruff lint/format, `uv lock --check`, locked dependency sync, workflow YAML parsing, and `git diff --check` passed.
+- OSV and PyPI audits of the all-extras locked dependency set report no known vulnerabilities after the `cryptography` update.

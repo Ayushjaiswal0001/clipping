@@ -29,7 +29,7 @@ flowchart LR
 - `transcription.py`: FFmpeg audio extraction plus optional faster-whisper CPU INT8; timestamped words and transcript persistence.
 - `intelligence.py`: scene/silence detection and explainable heuristic clip candidates. It does not claim to infer speaker identity or semantic safety.
 - `rendering.py`: FFmpeg 9:16 MP4, captions, thumbnail, and output validation.
-- `oauth.py`, `publishing.py`: official Instagram Login endpoints, state validation, encrypted credential storage, account checks, post state machine and guarded API client. No callback web server is supplied.
+- `oauth.py`, `oauth_callback.py`, `publishing.py`: official Instagram Login endpoints, single-use state validation, an opt-in loopback-only callback server, encrypted credential storage, account checks, post state machine and guarded API client. Authorization requires the owner to open the displayed URL manually; the callback refuses GitHub Actions and publishing remains disabled by default.
 - `submissions.py`, `ledger.py`: manual campaign task preparation and distinct estimate/approval/payable/paid/dispute/reject states.
 - `operations.py`: quota accounting, job leases, retry/backoff, stale recovery, metrics evidence, reports and safe partial-file cleanup.
 - `cli.py`: operational interface.

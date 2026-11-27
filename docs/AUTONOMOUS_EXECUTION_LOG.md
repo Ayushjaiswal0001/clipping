@@ -1,5 +1,16 @@
 # Autonomous execution log
 
+## 27 November 2026 — owner-initiated OAuth callback
+
+- Added `clipforge instagram authorize` (also `instagram auth`) as an explicit, owner-initiated flow. It reads Meta App ID/secret, exact redirect URI, and Fernet key from the process environment; no credentials were configured or used in this session.
+- Explicitly blocked the interactive flow inside GitHub Actions so callback URLs and account consent cannot be initiated from CI logs/runners.
+- Added a bounded HTTP callback listener that binds only to `127.0.0.1`, accepts the configured path once, suppresses request-line logging, rejects duplicate/ambiguous/oversized parameters, and does not expose provider error details in its browser response.
+- The callback reuses `MetaOAuth` to consume single-use state, exchange tokens through the official flow, verify scopes, target username and professional account type, then encrypt and persist the token. The command does not publish, submit, join, or open a browser automatically.
+- Added tests for verified encrypted storage, duplicate/missing parameters, oversized query input, denied consent and state consumption, remote bind rejection, successful loopback HTTP, generic denial responses, CI refusal, CLI parsing, and disabled publishing. All Meta responses were mocked; no real authorization was started.
+- Updated `README.md`, `docs/instagram.md`, `.env.example`, `PROJECT_STATUS.md`, and `CHANGELOG.md`. README now reflects the verified remote commit and outstanding local changes.
+- Verification on the final code tree: `uv sync --locked --extra dev --extra processing --extra integrations` succeeded; the full unittest suite passed (79 tests); Ruff lint and formatting passed; `uv lock --check` passed; all eight workflow YAML files parsed; `git diff --check` passed; a high-confidence credential-pattern scan found no matches.
+- The implementation remains local and will be committed after this verification. It will not be pushed while the private GitHub Actions included-usage allowance remains unknown. No remote workflows were dispatched.
+
 ## 27 November 2026 — remote verification and workflow hardening
 
 - Switched `gh` to the already configured owner account after finding the shell-level `GITHUB_TOKEN` override selected a similarly named but different account.
@@ -72,3 +83,12 @@
 - A separate actual CPU transcription generated three English segments and word timestamps from synthetic TTS; scene detection, candidate ranking, FFmpeg render and in-render validation also succeeded on synthetic media.
 - Source storage quota is now checked before copy and recorded once for deduplicated media. The render default path now stays under the configured media root.
 - Real Turso access remains blocked by missing credentials. Meta OAuth/publishing and Content Rewards account authorization remain unverified; no real service write was attempted.
+
+## 28 November 2026 — security review and remediation
+
+- Completed a static review of the current local implementation, including OAuth callback/state/token storage, publishing gates, Content Rewards parsing, local media and subprocess paths, database operations, and GitHub Actions workflows. The managed scan snapshot contained two confirmed low-severity issues: terminal-control injection through campaign names and unbounded structural recursion through campaign HTML. Manual follow-up found a third issue: a slow localhost request could stall the synchronous OAuth callback server beyond its configured timeout.
+- Escaped control and bidi formatting characters at both campaign-name CLI sinks. Replaced recursive HTML tree operations with iterative traversal and added 128-level / 50,000-node parser caps. Discovery and detail refresh now fail closed on structural-limit violations; a terms-page structure failure leaves terms fields unknown.
+- Bounded OAuth HTTP reads with one absolute per-request deadline and 16 KiB total request cap, closed each response connection, and suppressed server request errors. A slow-drip regression confirms the configured callback deadline is enforced.
+- `pip-audit` 2.10.1 audited the locked all-extras dependency export against OSV and PyPI. The first audit found three distinct advisories affecting `cryptography 46.0.7`; the PyPI result was not directly exploitable by a confirmed ClipForge code path, but the dependency version was affected. Updated the bound and lock to 50.0.2. Both post-update services returned “No known vulnerabilities found.”
+- Local permission/access limitations: Daybreak returned `not_granted`; no independent reviewer was available; GitHub branch protection and remote dependency-alert state could not be inspected through the connected read-only tool surface. No real Meta OAuth, Turso connection, Content Rewards account operation, campaign join/submission, publishing, or cloud workflow was performed.
+- Regression tests cover discovery/ranking terminal output, deep listing/detail/terms content, excess HTML node counts, and slow OAuth callback requests. The full suite passed 85 tests; Ruff lint/format, `uv lock --check`, locked dependency sync, all eight workflow YAML parses, `git diff --check`, and a high-confidence secret-pattern scan passed. No secret-pattern matches were found.

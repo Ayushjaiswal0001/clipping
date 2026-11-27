@@ -8,6 +8,7 @@ ClipForge is a local development implementation with guarded integrations. Its s
 - `.env.example` contains only blank placeholders and non-secret defaults.
 - Put Turso, Meta, and encryption secrets in a supported secret manager or GitHub Actions Secrets. Do not put them in command arguments or logs.
 - OAuth access tokens are excluded from object representations and encrypted at rest with Fernet. `CLIPFORGE_TOKEN_ENCRYPTION_KEY` must be managed separately. Do not run token persistence without it.
+- The optional OAuth callback binds to `127.0.0.1`, applies a bounded request deadline and 16 KiB request cap, closes one-request connections, and suppresses request/error logging.
 - GitHub Actions workflows use the `secrets` context and `contents: read` permissions. CI receives no production secrets. No secret values are present in the current private repository's Actions secret list.
 - Rotate any credential that is exposed.
 
@@ -22,6 +23,7 @@ ClipForge is a local development implementation with guarded integrations. Its s
 
 - Local source ingestion defaults to `PENDING`; an operator must provide rights evidence before a source is publishing-ready.
 - Public campaign discovery reads only the HTTPS Discover, campaign-detail, terms, and robots pages. The adapter follows robots rules, disallows `/api/`, rejects redirects, caps response size, and applies request timeouts/retries.
+- The campaign HTML parser also caps nesting depth and total nodes. Its tree walking and text extraction are iterative, and the CLI escapes control and bidirectional-format characters in campaign names before printing.
 - Campaign requirements and assets marked “visible once you join” are treated as `JOIN_REQUIRED`; ClipForge never joins a campaign.
 - Unknown geography, eligibility, rights, currency, expiry, or payout information must remain unknown.
 

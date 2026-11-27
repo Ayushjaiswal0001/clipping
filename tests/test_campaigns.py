@@ -163,6 +163,46 @@ class CampaignParserTests(unittest.TestCase):
     def test_malformed_detail_page_is_not_reported_as_success(self) -> None:
         self.assertIsNone(_parse_details("<main><p>not a campaign page</p></main>", "id", "url"))
 
+    def test_deep_listing_html_returns_invalid_response(self) -> None:
+        adapter = ContentRewardsAdapter()
+        html = "<main>" + "<div>" * 129 + "</div>" * 129 + "</main>"
+        response = AdapterResult(AdapterStatus.OK, value=html, evidence_url="https://example.test")
+        with patch.object(adapter, "_fetch_public_page", return_value=response):
+            result = adapter.discover_campaigns(platform="instagram")
+        self.assertEqual(result.status, AdapterStatus.INVALID_RESPONSE)
+        self.assertIn("structure limits", result.message)
+
+    def test_excessive_html_node_count_returns_invalid_response(self) -> None:
+        adapter = ContentRewardsAdapter()
+        html = "<main>" + "<br>" * 50_001 + "</main>"
+        response = AdapterResult(AdapterStatus.OK, value=html, evidence_url="https://example.test")
+        with patch.object(adapter, "_fetch_public_page", return_value=response):
+            result = adapter.discover_campaigns(platform="instagram")
+        self.assertEqual(result.status, AdapterStatus.INVALID_RESPONSE)
+        self.assertIn("structure limits", result.message)
+
+    def test_deep_campaign_detail_is_bounded_and_terms_remain_unknown(self) -> None:
+        adapter = ContentRewardsAdapter()
+        external_id = "12345678-1234-1234-1234-123456789abc"
+        deep_html = "<main>" + "<div>" * 129 + "</div>" * 129 + "</main>"
+        deep_response = AdapterResult(AdapterStatus.OK, value=deep_html)
+        with patch.object(adapter, "_fetch_public_page", return_value=deep_response):
+            result = adapter.get_campaign_details(external_id)
+        self.assertEqual(result.status, AdapterStatus.INVALID_RESPONSE)
+        self.assertIn("structure limits", result.message)
+
+        detail_html = "<main><h1>Campaign</h1><p>Campaign description.</p></main>"
+        detail_response = AdapterResult(AdapterStatus.OK, value=detail_html)
+        terms_response = AdapterResult(AdapterStatus.OK, value=deep_html)
+        with patch.object(
+            adapter, "_fetch_public_page", side_effect=[detail_response, terms_response]
+        ):
+            result = adapter.get_campaign_details(external_id)
+        self.assertEqual(result.status, AdapterStatus.OK)
+        self.assertIsNotNone(result.value)
+        self.assertTrue(result.value.policy_facts)
+        self.assertTrue(all(value is None for value in result.value.policy_facts.values()))
+
     def test_adapter_retries_transient_public_page_failure(self) -> None:
         class Response:
             status = 200

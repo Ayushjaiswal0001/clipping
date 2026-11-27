@@ -1,6 +1,6 @@
 # CLIPFORGE — Project Status & Completion Tracker
 
-Last reviewed: 27 November 2026
+Last reviewed: 28 November 2026
 Evidence basis: local verification recorded in [the execution log](docs/AUTONOMOUS_EXECUTION_LOG.md); current repository state checked on this review.
 
 ## Status legend
@@ -15,11 +15,20 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 - Repository privacy is verified; GitHub reports the repository as private.
 - Live remote `main` and local `origin/main` point to `cde7c7cb3da7e96a0669c02d24312571de00a5c7`.
-- Local `main` contains workflow-hardening commit `746ab3d` and a status-recording follow-up; both remain ahead of the remote.
+- Local `main` contains workflow-hardening commit `746ab3d`, its status-recording follow-up, and the current OAuth callback work; these changes remain ahead of the remote.
 - M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
-- Workflow credential-hardening commit `746ab3d` is verified locally; it has not yet been pushed.
+- Workflow credential hardening and loopback OAuth callback work are verified locally; they have not yet been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
 - `git diff --check` passes (Git emits CRLF normalization warnings for README.md and SECURITY.md).
+
+## Security review — 28 November 2026
+
+- [x] Static security review completed for the local source snapshot; two low-severity campaign parsing/output findings and one OAuth local-request timeout issue were fixed and covered by regression tests.
+- [x] Locked `cryptography` updated from 46.0.7 to 50.0.2 after OSV and PyPI audits; both post-upgrade feeds report no known vulnerabilities.
+- [x] OAuth code paths, token storage, publishing gates, media/process paths, database operations, and workflow permissions were inspected. No additional source-level defect was confirmed in those areas.
+- [!] Daybreak advisory access returned `not_granted`; local source review and dependency checks still ran.
+- [ ] GitHub branch-protection rules and remote dependency-alert state were not accessible through the connected read-only interface.
+- [!] Live Meta, Turso, Content Rewards, and cloud workflow behavior remain unverified because credentials or authorization were not available.
 
 ## M0–M1: Foundation
 
@@ -87,6 +96,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 - [x] Official Meta integration interfaces.
 - [x] OAuth implementation foundation.
+- [x] Owner-initiated loopback OAuth callback and CLI flow (local HTTP test with mocked Meta responses only).
 - [x] Mock tests.
 - [x] Dry-run publishing (no Meta request sent).
 - [x] Disabled-by-default publishing.

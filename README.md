@@ -2,9 +2,9 @@
 
 ClipForge is a rights-aware workflow for public campaign discovery, local video processing, vertical rendering, and guarded Instagram integration.
 
-## Verified state (27 November 2026)
+## Verified state (28 November 2026)
 
-The private GitHub repository is still at the M1 baseline commit `fbd3cc0`. M2 through M8 implementation changes are in the local working tree and have not been committed or pushed.
+The repository is private. Remote `main` is at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; verified M2–M8 foundations are pushed there. Local `main` has workflow-hardening, status, and OAuth callback changes that remain unpushed pending confirmation of the private Actions included-usage allowance. See [the project tracker](PROJECT_STATUS.md) and [execution log](docs/AUTONOMOUS_EXECUTION_LOG.md) for evidence and limitations.
 
 | Area | What works locally | What is still external or disabled |
 |---|---|---|
@@ -12,11 +12,19 @@ The private GitHub repository is still at the M1 baseline commit `fbd3cc0`. M2 t
 | M3 sources | Local file validation, ffprobe metadata, SHA-256 deduplication, local copy, explicit rights state | No URL downloader, cloud drive connector, or persistent object storage |
 | M4 processing | Optional faster-whisper CPU INT8 transcription, timestamped words, FFmpeg scene/silence analysis, explainable heuristic candidates | Speaker diarization, semantic/topic model, and automated safety review are not implemented |
 | M5 rendering | FFmpeg vertical MP4 render, captions, thumbnail, ffprobe validation and synthetic end-to-end tests | No face-aware crop or remote asset storage |
-| M6 Instagram | Current Instagram Login OAuth primitives, encrypted token persistence, mocked publishing flow, kill switch and account/approval gates | No Meta app credentials, callback server, real account authorization, or live API request; publishing remains disabled |
+| M6 Instagram | Current Instagram Login OAuth primitives, loopback-only opt-in callback, encrypted token persistence, mocked publishing flow, kill switch and account/approval gates | No Meta app credentials or real account authorization; live API requests and publishing remain unverified and disabled |
 | M7 submissions/revenue | Manual submission preparation and monitoring; evidence-backed reward ledger | No Content Rewards submission API or automatic submission; withdrawals stay manual |
 | M8 operations | Quotas, job retries/recovery, locks, metrics snapshots, usage/report CLI, Actions workflows | No verified Turso credentials, external alerts, persistent media storage, or production schedule enabled |
 
 No campaign has been joined, no post submitted, no Instagram post published, and no paid AI API is used.
+
+The 28 November 2026 security review and its verified limitations are recorded in [the security review](docs/security-review-2026-11-28.md).
+
+## Instagram authorization (owner-initiated only)
+
+The optional `instagram authorize` command starts a bounded callback listener on `127.0.0.1` and prints the official Instagram authorization URL for the account owner to open manually. Configure `CLIPFORGE_META_APP_ID`, `CLIPFORGE_META_APP_SECRET`, `CLIPFORGE_META_REDIRECT_URI` (registered exactly in the Meta app), and `CLIPFORGE_TOKEN_ENCRYPTION_KEY` in the process environment or an approved secret manager. The default callback is `http://127.0.0.1:8765/instagram/callback`; the Meta app must permit that exact redirect URI. Install the `integrations` extra for token encryption.
+
+The callback verifies single-use OAuth state, granted scopes, the configured target username, and professional account type before storing the encrypted credential. It cannot publish or submit content. Do not run the command until the account owner is ready to complete official Meta consent; real publishing remains disabled.
 
 ## Setup
 

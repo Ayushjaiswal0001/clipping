@@ -100,6 +100,12 @@ _VOID_TAGS = {
     "track",
     "wbr",
 }
+_MAX_HTML_DEPTH = 128
+_MAX_HTML_NODES = 50_000
+
+
+class _HTMLStructureLimitError(ValueError):
+    """Raised when external HTML exceeds the adapter's structural limits."""
 
 
 @dataclass(slots=True)
@@ -110,34 +116,42 @@ class _Node:
     parent: _Node | None = None
 
     def text(self) -> str:
-        return " ".join(
-            " ".join(child.split()) if isinstance(child, str) else child.text()
-            for child in self.children
-            if (not isinstance(child, str)) or child.strip()
-        )
-
-    def visible_text(self) -> str:
-        """Return rendered text while omitting non-visible/embedded document data."""
-        if self.tag in {"script", "style", "template", "noscript"}:
-            return ""
-        if "hidden" in self.attrs or self.attrs.get("aria-hidden", "").lower() == "true":
-            return ""
         parts: list[str] = []
-        for child in self.children:
+        stack: list[_Node | str] = list(reversed(self.children))
+        while stack:
+            child = stack.pop()
             if isinstance(child, str):
                 if child.strip():
                     parts.append(" ".join(child.split()))
             else:
-                value = child.visible_text()
-                if value:
-                    parts.append(value)
+                stack.extend(reversed(child.children))
+        return " ".join(parts)
+
+    def visible_text(self) -> str:
+        """Return rendered text while omitting non-visible/embedded document data."""
+        parts: list[str] = []
+        stack: list[_Node | str] = [self]
+        while stack:
+            child = stack.pop()
+            if isinstance(child, str):
+                if child.strip():
+                    parts.append(" ".join(child.split()))
+            else:
+                if child.tag in {"script", "style", "template", "noscript"}:
+                    continue
+                if "hidden" in child.attrs or child.attrs.get("aria-hidden", "").lower() == "true":
+                    continue
+                stack.extend(reversed(child.children))
         return " ".join(parts)
 
     def walk(self):
-        yield self
-        for child in self.children:
-            if isinstance(child, _Node):
-                yield from child.walk()
+        stack = [self]
+        while stack:
+            node = stack.pop()
+            yield node
+            for child in reversed(node.children):
+                if isinstance(child, _Node):
+                    stack.append(child)
 
 
 class _TreeParser(HTMLParser):
@@ -147,15 +161,24 @@ class _TreeParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.root = _Node("document")
         self.stack = [self.root]
+        self.node_count = 0
+
+    def _append_node(self, node: _Node | str) -> None:
+        self.node_count += 1
+        if self.node_count > _MAX_HTML_NODES:
+            raise _HTMLStructureLimitError("HTML node limit exceeded")
+        self.stack[-1].children.append(node)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in _VOID_TAGS and len(self.stack) > _MAX_HTML_DEPTH:
+            raise _HTMLStructureLimitError("HTML nesting depth limit exceeded")
         node = _Node(tag, dict(attrs), parent=self.stack[-1])
-        self.stack[-1].children.append(node)
+        self._append_node(node)
         if tag not in _VOID_TAGS:
             self.stack.append(node)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.stack[-1].children.append(_Node(tag, dict(attrs), parent=self.stack[-1]))
+        self._append_node(_Node(tag, dict(attrs), parent=self.stack[-1]))
 
     def handle_endtag(self, tag: str) -> None:
         for index in range(len(self.stack) - 1, 0, -1):
@@ -165,7 +188,7 @@ class _TreeParser(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if data.strip():
-            self.stack[-1].children.append(data)
+            self._append_node(data)
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -598,7 +621,14 @@ class ContentRewardsAdapter(CampaignAdapter):
             return AdapterResult(
                 response.status, message=response.message, evidence_url=response.evidence_url
             )
-        cards = _parse_listing(response.value, normalized_platform)
+        try:
+            cards = _parse_listing(response.value, normalized_platform)
+        except _HTMLStructureLimitError:
+            return AdapterResult(
+                AdapterStatus.INVALID_RESPONSE,
+                message="Public campaign listing exceeded safe HTML structure limits.",
+                evidence_url=url,
+            )
         if not cards:
             return AdapterResult(
                 AdapterStatus.INVALID_RESPONSE,
@@ -624,7 +654,14 @@ class ContentRewardsAdapter(CampaignAdapter):
             return AdapterResult(
                 response.status, message=response.message, evidence_url=response.evidence_url
             )
-        details = _parse_details(response.value, external_campaign_id, url)
+        try:
+            details = _parse_details(response.value, external_campaign_id, url)
+        except _HTMLStructureLimitError:
+            return AdapterResult(
+                AdapterStatus.INVALID_RESPONSE,
+                message="Campaign detail page exceeded safe HTML structure limits.",
+                evidence_url=url,
+            )
         if details is None:
             return AdapterResult(
                 AdapterStatus.INVALID_RESPONSE,
@@ -635,7 +672,11 @@ class ContentRewardsAdapter(CampaignAdapter):
         policy_facts: dict[str, object] = {}
         policy_missing: tuple[str, ...] = _POLICY_FACT_FIELDS
         if terms_response.status is AdapterStatus.OK and terms_response.value is not None:
-            policy_facts, policy_missing = _parse_terms_policy(terms_response.value)
+            try:
+                policy_facts, policy_missing = _parse_terms_policy(terms_response.value)
+            except _HTMLStructureLimitError:
+                # Keep the campaign detail usable while leaving all terms policy facts unknown.
+                pass
         details = CampaignDetails(
             external_campaign_id=details.external_campaign_id,
             name=details.name,

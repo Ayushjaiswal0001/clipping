@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import shutil
 import sys
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,6 +25,8 @@ from clipforge.db import Database, DatabaseError
 from clipforge.intelligence import detect_scenes, generate_clip_candidates
 from clipforge.ledger import revenue_report
 from clipforge.logging import configure_logging
+from clipforge.oauth import MetaOAuth, OAuthConfig, OAuthError, TokenVault
+from clipforge.oauth_callback import LocalOAuthCallbackServer
 from clipforge.operations import (
     analytics_summary,
     claim_next_job,
@@ -37,6 +41,20 @@ from clipforge.submissions import prepare_campaign_submission
 from clipforge.transcription import transcribe_source
 
 logger = logging.getLogger(__name__)
+
+
+def _terminal_safe_text(value: str) -> str:
+    """Make untrusted text inert in terminal output, including bidi controls."""
+    safe: list[str] = []
+    for character in value:
+        category = unicodedata.category(character)
+        if category in {"Cc", "Cf"}:
+            codepoint = ord(character)
+            escape = f"\\x{codepoint:02x}" if codepoint <= 0xFF else f"\\u{codepoint:04x}"
+            safe.append(escape)
+        else:
+            safe.append(character)
+    return "".join(safe)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -126,6 +144,15 @@ def _parser() -> argparse.ArgumentParser:
     publish.add_argument("--media-url", default="")
     publish.add_argument("--caption", default="")
 
+    instagram = commands.add_parser("instagram", help="manage owner-authorized Instagram access")
+    instagram_commands = instagram.add_subparsers(dest="instagram_command", required=True)
+    authorize = instagram_commands.add_parser(
+        "authorize",
+        aliases=("auth",),
+        help="complete official Instagram OAuth through a local callback",
+    )
+    authorize.add_argument("--timeout-seconds", type=int, default=300)
+
     submissions = commands.add_parser("submissions", help="prepare and monitor manual submissions")
     submission_commands = submissions.add_subparsers(dest="submission_command", required=True)
     submission_prepare = submission_commands.add_parser("prepare")
@@ -196,7 +223,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{result.message} Platform filter: {platform}. Result: {mode}.")
             for campaign in result.value:
                 rate = f"; listing rate={campaign.reward_rate:g}/1K" if campaign.reward_rate else ""
-                print(f"- {campaign.name}{rate} (eligibility UNKNOWN; score UNRANKED)")
+                print(
+                    f"- {_terminal_safe_text(campaign.name)}{rate} "
+                    "(eligibility UNKNOWN; score UNRANKED)"
+                )
             return 0
 
         if args.command == "db" and args.db_command == "migrate":
@@ -342,6 +372,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             print("Dry run only; no Instagram API request was sent. Publishing remains disabled.")
             return 0
+        if args.command == "instagram" and args.instagram_command in {"authorize", "auth"}:
+            return _instagram_authorize(database, settings, timeout_seconds=args.timeout_seconds)
         if args.command == "submissions":
             return _submission_command(database, args)
         if args.command == "analytics":
@@ -381,10 +413,59 @@ def main(argv: list[str] | None = None) -> int:
     except (ConfigurationError, DatabaseError) as exc:
         logger.error("%s", exc)
         return 2
+    except OAuthError as exc:
+        logger.error("%s", exc)
+        return 2
     except Exception as exc:
         logger.error("Command failed (%s): %s", type(exc).__name__, exc)
         return 1
     return 2
+
+
+def _instagram_authorize(
+    database: Database,
+    settings: Settings,
+    *,
+    timeout_seconds: int,
+) -> int:
+    if not 1 <= timeout_seconds <= 600:
+        raise ValueError("--timeout-seconds must be between 1 and 600")
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+        raise OAuthError("Interactive Instagram authorization is disabled in GitHub Actions")
+    client_id = os.environ.get("CLIPFORGE_META_APP_ID", "")
+    client_secret = os.environ.get("CLIPFORGE_META_APP_SECRET", "")
+    redirect_uri = os.environ.get(
+        "CLIPFORGE_META_REDIRECT_URI",
+        "http://127.0.0.1:8765/instagram/callback",
+    )
+    if not client_id or not client_secret:
+        raise OAuthError("CLIPFORGE_META_APP_ID and CLIPFORGE_META_APP_SECRET are required")
+    oauth = MetaOAuth(
+        database,
+        OAuthConfig(
+            client_id=client_id,
+            client_secret=client_secret,
+            redirect_uri=redirect_uri,
+            target_username=settings.instagram_target_username,
+        ),
+    )
+    vault = TokenVault.from_env()
+    callback = LocalOAuthCallbackServer(
+        oauth,
+        vault,
+        redirect_uri,
+        timeout_seconds=timeout_seconds,
+    )
+    authorization_url, _ = oauth.build_authorization_url()
+    print("Open this official Instagram authorization URL manually in your browser:")
+    print(authorization_url)
+    print("Waiting on 127.0.0.1; no publishing or campaign submission will occur.")
+    completion = callback.serve()
+    print(
+        f"Instagram account @{completion.username} verified; encrypted credential "
+        "stored locally. Publishing remains disabled."
+    )
+    return 0
 
 
 def _db_probe(database: Database, settings: Settings) -> int:
@@ -461,7 +542,7 @@ def _campaign_rank(database: Database) -> int:
     for item in ranked:
         row = by_id[item.campaign_id]
         score_text = f"rank #{item.rank}; score={item.score:g}" if item.rank else "UNRANKED"
-        print(f"{score_text}; eligibility={row[4]}; {row[2]} [{row[1]}]")
+        print(f"{score_text}; eligibility={row[4]}; {_terminal_safe_text(row[2])} [{row[1]}]")
     return 0
 
 

@@ -2,10 +2,15 @@ import json
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from clipforge.cli import _parser
+from clipforge.campaigns.base import AdapterResult, AdapterStatus, CampaignData
+from clipforge.campaigns.discovery import _upsert_campaigns
+from clipforge.cli import _campaign_rank, _parser, main
 from clipforge.config import Settings
 from clipforge.db import Database
 from clipforge.intelligence import (
@@ -25,10 +30,69 @@ from clipforge.sources import (
 from clipforge.transcription import load_transcript, transcribe_source
 
 
+class TerminalOutputTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.campaign = CampaignData(
+            external_campaign_id="12345678-1234-1234-1234-123456789abc",
+            name="Safe\x1b[31mred\x07\r\n\u202e",
+            url="https://contentrewards.com/c/campaigns/12345678-1234-1234-1234-123456789abc",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_discovery_escapes_terminal_controls_in_campaign_name(self):
+        settings = Settings(database_path=self.root / "state.db")
+        result = AdapterResult(
+            AdapterStatus.OK, value=[self.campaign], message="Read 1 campaign card."
+        )
+        output = StringIO()
+        with (
+            patch("clipforge.cli.Settings.from_env", return_value=settings),
+            patch("clipforge.cli.configure_logging"),
+            patch("clipforge.cli.Database"),
+            patch("clipforge.cli.discover_and_store", return_value=(result, 0)),
+            redirect_stdout(output),
+        ):
+            status = main(["discover", "--dry-run"])
+        self.assertEqual(status, 0)
+        rendered = output.getvalue()
+        self.assertIn(r"Safe\x1b[31mred\x07\x0d\x0a\u202e", rendered)
+        self.assertNotIn("\x1b", rendered)
+        self.assertNotIn("\x07", rendered)
+        self.assertNotIn("\r", rendered)
+        self.assertNotIn("\u202e", rendered)
+
+    def test_campaign_ranking_escapes_persisted_terminal_controls(self):
+        database = Database(Settings(database_path=self.root / "state.db"))
+        database.migrate()
+        _upsert_campaigns(database, [self.campaign], adapter_name="content-rewards")
+        output = StringIO()
+        with redirect_stdout(output):
+            status = _campaign_rank(database)
+        self.assertEqual(status, 0)
+        rendered = output.getvalue()
+        self.assertIn(r"Safe\x1b[31mred\x07\x0d\x0a\u202e", rendered)
+        self.assertNotIn("\x1b", rendered)
+        self.assertNotIn("\x07", rendered)
+        self.assertNotIn("\r", rendered)
+        self.assertNotIn("\u202e", rendered)
+
+
 class MediaPipelineTests(unittest.TestCase):
     def test_render_cli_defaults_inside_the_configured_media_root(self):
         args = _parser().parse_args(["render", "candidate-id"])
         self.assertEqual(args.output_dir, Path("media/renders"))
+
+    def test_instagram_authorize_cli_is_opt_in_and_defaults_to_bounded_wait(self):
+        args = _parser().parse_args(["instagram", "authorize"])
+        self.assertEqual(args.instagram_command, "authorize")
+        self.assertEqual(args.timeout_seconds, 300)
+        alias = _parser().parse_args(["instagram", "auth", "--timeout-seconds", "30"])
+        self.assertEqual(alias.instagram_command, "auth")
+        self.assertEqual(alias.timeout_seconds, 30)
 
     @classmethod
     def setUpClass(cls):

@@ -1,11 +1,17 @@
+import socket
 import tempfile
+import threading
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import urlopen
 
 from clipforge.campaigns.base import CampaignData
 from clipforge.campaigns.discovery import _upsert_campaigns
+from clipforge.cli import _instagram_authorize
 from clipforge.config import Settings
 from clipforge.db import Database
 from clipforge.oauth import (
@@ -16,6 +22,7 @@ from clipforge.oauth import (
     OAuthGrant,
     TokenVault,
 )
+from clipforge.oauth_callback import LocalOAuthCallbackServer, process_callback_query
 from clipforge.publishing import InstagramPublisher, MetaAPIError, PublishingBlocked
 
 
@@ -248,6 +255,238 @@ class OAuthTests(unittest.TestCase):
             ).access_token,
             "rotated-token",
         )
+
+
+class OAuthCallbackTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.database = Database(Settings(database_path=Path(self.temp.name) / "db.sqlite"))
+        self.database.migrate()
+        self.config = OAuthConfig(
+            client_id="123456",
+            client_secret="test-secret",
+            redirect_uri="http://127.0.0.1:8765/instagram/callback",
+        )
+        self.vault = TokenVault(TokenVault.generate_key())
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    @staticmethod
+    def _transport(responses, calls):
+        def transport(method, url, parameters, access_token):
+            calls.append((method, url, parameters, access_token))
+            return responses.pop(0)
+
+        return transport
+
+    def _responses(self):
+        return [
+            {
+                "access_token": "short-token",
+                "user_id": "instagram-user-1",
+                "permissions": ",".join(sorted(REQUIRED_INSTAGRAM_SCOPES)),
+            },
+            {"access_token": "long-secret-token", "expires_in": 5184000},
+            {
+                "user_id": "instagram-user-1",
+                "username": "clipnest7876",
+                "account_type": "Business",
+            },
+        ]
+
+    def test_callback_stores_only_verified_encrypted_grant(self):
+        calls = []
+        oauth = MetaOAuth(
+            self.database,
+            self.config,
+            transport=self._transport(self._responses(), calls),
+        )
+        _, state = oauth.build_authorization_url()
+        result = process_callback_query(
+            oauth,
+            self.vault,
+            urlencode({"state": state, "code": "one-time-code#_"}),
+        )
+        self.assertEqual(result.username, "clipnest7876")
+        self.assertEqual(len(calls), 3)
+        credential = self.vault.get_credential(self.database, result.credential_id)
+        self.assertEqual(credential.access_token, "long-secret-token")
+        self.assertNotIn("long-secret-token", repr(result))
+
+    def test_callback_rejects_duplicate_or_missing_parameters_without_token_exchange(self):
+        calls = []
+        oauth = MetaOAuth(
+            self.database,
+            self.config,
+            transport=self._transport(self._responses(), calls),
+        )
+        _, state = oauth.build_authorization_url()
+        for query in (
+            f"state={state}&state={state}&code=code",
+            f"state={state}&code=first&code=second",
+            f"state={state}",
+            "code=missing-state",
+        ):
+            with self.subTest(query=query[:20]), self.assertRaises(OAuthError):
+                process_callback_query(oauth, self.vault, query)
+        self.assertEqual(calls, [])
+
+    def test_denied_callback_consumes_state_and_never_calls_meta(self):
+        calls = []
+        oauth = MetaOAuth(self.database, self.config, transport=lambda *args: calls.append(args))
+        _, state = oauth.build_authorization_url()
+        with self.assertRaisesRegex(OAuthError, "denied by the account owner"):
+            process_callback_query(
+                oauth,
+                self.vault,
+                urlencode(
+                    {
+                        "state": state,
+                        "error": "access_denied",
+                        "error_description": "private provider message",
+                    }
+                ),
+            )
+        with self.assertRaisesRegex(OAuthError, "already used"):
+            oauth.consume_state(state)
+        self.assertEqual(calls, [])
+
+    def test_callback_query_size_and_remote_listener_are_rejected(self):
+        oauth = MetaOAuth(self.database, self.config)
+        with self.assertRaisesRegex(OAuthError, "too large"):
+            process_callback_query(oauth, self.vault, "x=" + ("a" * 8192))
+        with self.assertRaisesRegex(OAuthError, "127.0.0.1"):
+            LocalOAuthCallbackServer(
+                oauth,
+                self.vault,
+                "http://0.0.0.0:8765/instagram/callback",
+            )
+
+    def test_interactive_authorization_is_disabled_in_github_actions(self):
+        settings = Settings(database_path=Path(self.temp.name) / "db.sqlite")
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}):
+            with self.assertRaisesRegex(OAuthError, "disabled in GitHub Actions"):
+                _instagram_authorize(self.database, settings, timeout_seconds=300)
+
+    def test_loopback_http_callback_completes_without_exposing_token(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        redirect_uri = f"http://127.0.0.1:{port}/instagram/callback"
+        config = OAuthConfig("123456", redirect_uri, client_secret="test-secret")
+        calls = []
+        oauth = MetaOAuth(
+            self.database,
+            config,
+            transport=self._transport(self._responses(), calls),
+        )
+        _, state = oauth.build_authorization_url()
+        server = LocalOAuthCallbackServer(oauth, self.vault, redirect_uri, timeout_seconds=10)
+        outcome = []
+
+        def serve():
+            try:
+                outcome.append(server.serve())
+            except Exception as exc:  # surfaced in the test thread below
+                outcome.append(exc)
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+        try:
+            with urlopen(
+                f"http://127.0.0.1:{port}/instagram/callback?"
+                + urlencode({"state": state, "code": "one-time-code"}),
+                timeout=5,
+            ) as response:
+                body = response.read().decode()
+                self.assertEqual(response.status, 200)
+                self.assertIn("Publishing remains disabled", body)
+                self.assertNotIn("long-secret-token", body)
+        finally:
+            worker.join(timeout=5)
+            server.close()
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(outcome), 1)
+        self.assertEqual(outcome[0].username, "clipnest7876")
+        self.assertEqual(len(calls), 3)
+
+    def test_loopback_denial_returns_generic_error_without_provider_details(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        redirect_uri = f"http://127.0.0.1:{port}/instagram/callback"
+        oauth = MetaOAuth(
+            self.database,
+            OAuthConfig("123456", redirect_uri, client_secret="test-secret"),
+            transport=lambda *args: self.fail("denial must not call Meta APIs"),
+        )
+        _, state = oauth.build_authorization_url()
+        server = LocalOAuthCallbackServer(oauth, self.vault, redirect_uri, timeout_seconds=10)
+        outcome = []
+
+        def serve():
+            try:
+                outcome.append(server.serve())
+            except Exception as exc:  # surfaced in the test thread below
+                outcome.append(exc)
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+        try:
+            callback_url = f"http://127.0.0.1:{port}/instagram/callback?" + urlencode(
+                {
+                    "state": state,
+                    "error": "access_denied",
+                    "error_description": "private provider detail",
+                }
+            )
+            with self.assertRaises(HTTPError) as error:
+                urlopen(callback_url, timeout=5)
+            body = error.exception.read().decode()
+            self.assertEqual(error.exception.code, 400)
+            self.assertIn("Check the ClipForge terminal", body)
+            self.assertNotIn("private provider detail", body)
+        finally:
+            worker.join(timeout=5)
+            server.close()
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(outcome), 1)
+        self.assertIsInstance(outcome[0], OAuthError)
+
+    def test_slow_loopback_request_cannot_block_the_callback_timeout(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        redirect_uri = f"http://127.0.0.1:{port}/instagram/callback"
+        oauth = MetaOAuth(
+            self.database,
+            OAuthConfig("123456", redirect_uri, client_secret="test-secret"),
+        )
+        server = LocalOAuthCallbackServer(oauth, self.vault, redirect_uri, timeout_seconds=1)
+        outcome = []
+
+        def serve():
+            try:
+                outcome.append(server.serve())
+            except Exception as exc:  # surfaced in the test thread below
+                outcome.append(exc)
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+        with socket.create_connection(server.address, timeout=2) as client:
+            for _ in range(8):
+                try:
+                    client.sendall(b"G")
+                except OSError:
+                    break
+                threading.Event().wait(0.2)
+            worker.join(timeout=3)
+        server.close()
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(outcome), 1)
+        self.assertIsInstance(outcome[0], OAuthError)
+        self.assertIn("Timed out", str(outcome[0]))
 
 
 class PublishingTests(unittest.TestCase):

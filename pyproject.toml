@@ -22,7 +22,7 @@ processing = [
   "av>=11,<19",
 ]
 integrations = [
-  "cryptography>=44,<47",
+  "cryptography>=50,<51",
 ]
 
 [project.scripts]

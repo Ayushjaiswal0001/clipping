@@ -8,7 +8,20 @@ The intended destination is @clipnest7876. Its name is non-secret configuration 
 
 oauth.py implements single-use expiring OAuth state, the official Instagram Business Login authorization URL, code exchange, granted-scope checks, long-lived token exchange, /me identity/type checks, refresh-age checks, and Fernet-encrypted credential persistence. publishing.py implements guarded container creation, status polling, publication, and permalink retrieval. API calls are covered by mocks.
 
-The code has no HTTP callback server, no guided CLI authorization setup, no Meta App ID/secret, no target-account confirmation from Meta, and no production media CDN. A public HTTPS video URL is required by Meta's publishing flow; current source/render storage is local only.
+`clipforge instagram authorize` provides an opt-in local callback flow. It binds only to IPv4 loopback, accepts one callback on the configured path, suppresses request/error logging, bounds its wait to ten minutes, applies an absolute per-request deadline and 16 KiB HTTP request cap, rejects ambiguous or oversized query data, and returns generic browser errors. The owner must open the printed official authorization URL manually. On a successful callback, the existing OAuth client verifies the target account and required scopes before the token is encrypted and stored. No browser automation is used.
+
+No Meta App ID/secret, token-encryption key, target-account confirmation, or production media CDN is configured. The callback flow is unit-tested with a local HTTP request and mocked Meta responses only; it has not been used to authorize the real account. A public HTTPS video URL is required by Meta's publishing flow; current source/render storage is local only.
+
+### Owner-initiated local authorization
+
+Set these values outside the repository (for example, in the shell session or an approved secret manager):
+
+- `CLIPFORGE_META_APP_ID` — numeric Meta app ID.
+- `CLIPFORGE_META_APP_SECRET` — Meta app secret.
+- `CLIPFORGE_META_REDIRECT_URI` — exact registered redirect URI; defaults to `http://127.0.0.1:8765/instagram/callback`.
+- `CLIPFORGE_TOKEN_ENCRYPTION_KEY` — Fernet key used to encrypt the stored token.
+
+Then run `clipforge instagram authorize`. The command prints a URL, waits up to five minutes by default, and stores a credential only after successful official consent and account verification. You may set `--timeout-seconds` from 1 to 600. This command does not publish, submit, or join a campaign. Publishing remains disabled.
 
 ## Official flow checked
 
