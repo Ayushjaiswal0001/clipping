@@ -109,4 +109,11 @@
 
 - Continued to M9's remote workflow verification using read-only GitHub calls. Repository metadata and each of the eight workflow-file reads returned GitHub API 404; the connected account's repository listing returned no matching accessible repositories. Unauthenticated `git ls-remote origin refs/heads/main` returned “Repository not found.”
 - This does not establish whether the private repository was deleted or renamed. It means the current GitHub connection cannot verify remote branch/workflow state. The last verified remote state in the tracker is private `main` at `cde7c7c`, with CI run `46038844179` successful.
-- No remote write, push, or workflow dispatch was attempted. Local `main` is six commits ahead of the stale local `origin/main` ref; see [the current blocker list](../BLOCKERS.md).
+- No remote write, push, or workflow dispatch was attempted. At this check, local `main` was seven commits ahead of the stale local `origin/main` ref; see [the current blocker list](../BLOCKERS.md).
+
+## 28 November 2026 — clean setup verification
+
+- Created a fresh project venv and a separate initially empty UV cache under ignored `.data/clean-room-2026-11-28/`; `uv sync --locked --extra dev --extra processing --extra integrations` installed 30 locked packages with Python 3.12.7.
+- Explicitly unset Turso credentials and disabled publishing/production/submission. ClipForge setup applied all five migrations; doctor, health, and `config check` passed against a new SQLite database. FFmpeg and ffprobe were available.
+- All 85 tests, Ruff lint/format, and `uv lock --check` passed in the isolated environment. No GitHub workflow, remote database, Meta, campaign, or publishing operation was performed.
+- M10 clean-machine status is partial because the environment shares this Windows host and its FFmpeg installation. Details are in [the clean setup report](clean-setup-verification-2026-11-28.md).

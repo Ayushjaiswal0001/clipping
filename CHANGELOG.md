@@ -32,6 +32,7 @@ All notable project changes are recorded here. M2–M8 foundations are on privat
 
 - Ran one documented NASA Image and Video Library sample through local ingestion, CPU transcription, scene analysis, candidate generation, and 1080×1920 rendering. Rights remain `PENDING`; the sample is not cleared for campaign or promotional reuse. Measurements and limitations are recorded in `docs/real-media-verification-2026-11-28.md`.
 - Fixed clip-relative subtitle timing for nonzero seek positions, reduced subtitle size and moved captions into the lower safe area, and added a rendered-pixel regression test.
+- Verified a fresh locked installation, CLI health, and all tests from a separate UV cache in an isolated local Python environment; this is partial clean-machine evidence, not a separate-host test.
 
 ### Security
 

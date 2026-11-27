@@ -14,7 +14,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 ## Repository state
 
 - The last successful GitHub check reported the repository as private and remote `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`. A current read-only recheck could not resolve the private repository (GitHub API 404; the unauthenticated Git probe also returned not found).
-- The local `origin/main` tracking ref remains at `cde7c7cb3da7e96a0669c02d24312571de00a5c7` and is stale. Local `main` will be seven commits ahead of that ref after this status update, including workflow, security/OAuth, and media-render fixes; no current remote comparison or push was possible.
+- The local `origin/main` tracking ref remains at `cde7c7cb3da7e96a0669c02d24312571de00a5c7` and is stale. Local `main` contains additional committed workflow, security/OAuth, media-render, and verification work; no current remote comparison or push was possible.
 - M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
 - Workflow credential hardening, loopback OAuth callback, and media-render fixes are committed and verified locally; they have not yet been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
@@ -151,7 +151,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 - [~] Security review (local code review and managed Standard scan completed; Daybreak access and some GitHub security-control views were unavailable).
 - [~] Resource and quota audit (local quota checks exist; cloud limits remain unverified).
 - [~] Documentation (local operating and integration documentation exists; production setup remains blocked).
-- [ ] Clean-machine setup verification.
+- [~] Clean-machine setup verification (fresh isolated Python environment and package cache passed on this Windows host; see [the verification report](docs/clean-setup-verification-2026-11-28.md); a separate host/account remains untested).
 - [ ] Final production-readiness report.
 
 ## Current external blockers
