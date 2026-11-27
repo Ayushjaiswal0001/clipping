@@ -11,6 +11,8 @@
 - Set `persist-credentials: false` on all eight `actions/checkout` steps. The official checkout action documents `true` as its default. Added six regression tests covering permissions, pinned refs, credential persistence, disabled publishing/submissions, automation gates, and manual-only deadline monitoring.
 - Verification: 71 full-suite tests passed; Ruff lint/format and `uv lock --check` passed after fixing a new test import-order issue; all eight workflow files parsed as YAML; `git diff --check` passed.
 - A repository scan found no user-authorized real video source. Real-media verification, Turso, persistent media storage, and Meta authorization remain blocked or unavailable. The workflow hardening is committed locally but not pushed pending Actions allowance verification.
+- Committed the workflow hardening and its regression tests as local commit `746ab3d`; the working tree is clean. The remote is still at `cde7c7c` because no-charge runner allowance could not be verified.
+- Committed a status-recording follow-up locally; the local branch remains ahead of `origin/main` with the verified workflow hardening and documentation updates. The billing page showed no billed usage through the current date, but it did not reveal remaining Actions allowance. The billing API requires an additional `user` OAuth scope, so no extra hosted job or push-triggered CI was started.
 
 ## 27 November 2026 — permanent project instructions and status tracker
 

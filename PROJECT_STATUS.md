@@ -15,8 +15,9 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 
 - Repository privacy is verified; GitHub reports the repository as private.
 - Live remote `main` and local `origin/main` point to `cde7c7cb3da7e96a0669c02d24312571de00a5c7`.
+- Local `main` contains workflow-hardening commit `746ab3d` and a status-recording follow-up; both remain ahead of the remote.
 - M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
-- Workflow credential-hardening changes are verified and committed locally; they have not yet been pushed.
+- Workflow credential-hardening commit `746ab3d` is verified locally; it has not yet been pushed.
 - M0/M1 was preserved. No destructive Git operation was used.
 - `git diff --check` passes (Git emits CRLF normalization warnings for README.md and SECURITY.md).
 
@@ -120,6 +121,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 ## M9: Cloud deployment
 
 - [x] Commit and push verified M2–M8 implementation (`bc05e17` and `cde7c7c`).
+- [~] Push the local workflow-hardening and status commits after confirming hosted-runner execution remains within the no-charge allowance.
 - [x] Verify private repository and all eight workflows on remote `main`.
 - [x] Execute CI on `cde7c7c`; run `46038844179` completed successfully.
 - [!] Configure Turso secrets and verify remote read/write.
@@ -156,7 +158,7 @@ Evidence basis: local verification recorded in [the execution log](docs/AUTONOMO
 ## Next priorities
 
 1. [x] Review and protect the existing implementation; commit `bc05e17` excludes ignored generated data and contains no credentials.
-2. Confirm a zero-charge allowance for manual private-runner workflows, then dispatch the publishing dry-run and synthetic media smoke test.
+2. Confirm a zero-charge allowance for private-runner workflows; then push the local commits and dispatch the publishing dry-run and synthetic media smoke test.
 3. Confirm whether a permitted official method can retrieve detailed campaign data; preserve `UNKNOWN` until then.
 4. Configure Turso secrets and run the remote read/write smoke workflow.
 5. Run the pipeline using owner-authorized media when supplied.
