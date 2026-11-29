@@ -2,19 +2,19 @@
 
 ClipForge is a rights-aware workflow for public campaign discovery, local video processing, vertical rendering, and guarded Instagram integration.
 
-## Verified state (28 November 2026)
+## Verified state (29 November 2026)
 
-The repository is private. Remote `main` is at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; verified M2–M8 foundations are pushed there. Local `main` has workflow-hardening, status, and OAuth callback changes that remain unpushed pending confirmation of the private Actions included-usage allowance. See [the project tracker](PROJECT_STATUS.md) and [execution log](docs/AUTONOMOUS_EXECUTION_LOG.md) for evidence and limitations.
+The private repository is accessible as `Ayushjaiswal0001`. Implementation commit `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` is on remote `main`; this status page records the documentation follow-up. All eight workflows are active, but no new hosted run was started because remaining Actions minutes and overage controls could not be verified. No repository Actions secrets or variables are configured. The local pipeline and safety checks pass; Turso and live object storage remain unverified, so ClipForge is not production ready. See [the project tracker](PROJECT_STATUS.md), [acceptance record](docs/PRODUCTION_ACCEPTANCE.md), and [execution log](docs/AUTONOMOUS_EXECUTION_LOG.md) for evidence and limitations.
 
 | Area | What works locally | What is still external or disabled |
 |---|---|---|
-| M2 campaigns | Read-only Content Rewards listing/detail/terms adapter; normalized evidence; fail-closed eligibility and scoring; expiry checks; urgent manual-submission task tracking | Current public page details are client-rendered beyond the static adapter response. Two campaigns remain `UNKNOWN`; no campaign is joined |
-| M3 sources | Local file validation, ffprobe metadata, SHA-256 deduplication, local copy, explicit rights state | No URL downloader, cloud drive connector, or persistent object storage |
+| M2 campaigns | Read-only Content Rewards discovery and detail reads; normalized evidence; fail-closed eligibility and scoring; expiry checks; urgent manual-submission task tracking | 75 stored campaigns remain `UNKNOWN` and unranked pending account-specific eligibility and payout evidence; no campaign is joined |
+| M3 sources | Local validation, ffprobe metadata, SHA-256 deduplication, explicit rights state, local and S3-compatible persistent storage abstraction | No cloud bucket or credentials; no live object-storage verification |
 | M4 processing | Optional faster-whisper CPU INT8 transcription, timestamped words, FFmpeg scene/silence analysis, explainable heuristic candidates | Speaker diarization, semantic/topic model, and automated safety review are not implemented |
-| M5 rendering | FFmpeg vertical MP4 render, captions, thumbnail, ffprobe validation and synthetic end-to-end tests | No face-aware crop or remote asset storage |
+| M5 rendering | FFmpeg vertical MP4 render, captions, thumbnail, ffprobe validation; synthetic and one short USGS QA sample | Centered crop only; USGS sample rights remain `PENDING`; remote assets unverified |
 | M6 Instagram | Current Instagram Login OAuth primitives, loopback-only opt-in callback, encrypted token persistence, mocked publishing flow, kill switch and account/approval gates | No Meta app credentials or real account authorization; live API requests and publishing remain unverified and disabled |
 | M7 submissions/revenue | Manual submission preparation and monitoring; evidence-backed reward ledger | No Content Rewards submission API or automatic submission; withdrawals stay manual |
-| M8 operations | Quotas, job retries/recovery, locks, metrics snapshots, usage/report CLI, Actions workflows | No verified Turso credentials, external alerts, persistent media storage, or production schedule enabled |
+| M8 operations | Quotas, job retries/recovery, locks, metrics snapshots, usage/report CLI, Actions workflows | No Turso credentials or object bucket; external alerts and production schedules remain disabled |
 
 No campaign has been joined, no post submitted, no Instagram post published, and no paid AI API is used.
 
@@ -40,7 +40,7 @@ uv run --locked clipforge config check
 
 By default the SQLite database is `.data/clipforge.db`. `.env.example` documents supported environment names, but the application does not automatically load a `.env` file. Set values in the process environment or your approved secret manager.
 
-For persistent remote access, set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the application rejects a partial pair. GitHub Actions workflows require repository secrets with those exact names. Neither secret is currently configured for this repository, so only local SQLite has been verified.
+For persistent remote access, set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the application rejects a partial pair. GitHub Actions workflows require repository secrets with those exact names. Neither secret is configured for this repository, so only local SQLite has been verified. See [database operations](docs/database.md) and [persistent media storage](docs/media-storage.md).
 
 ## Campaign discovery
 
@@ -67,7 +67,7 @@ uv run --locked clipforge render <candidate-id>
 uv run --locked clipforge validate <rendered-file.mp4>
 ```
 
-The first `small` model run downloads open-source weights from Hugging Face; inference runs locally on CPU with INT8. The media pipeline has been exercised on locally generated synthetic speech/video. It has not been run against user-provided footage.
+The first `small` model run downloads open-source weights from Hugging Face; inference runs locally on CPU with INT8. The media pipeline has been exercised on locally generated synthetic speech/video and a short USGS Public Domain-labeled excerpt for private QA. That excerpt remains `PENDING` for releases and campaign use; see [the 29 November media report](docs/real-media-verification-2026-11-29.md). NASA results and rights status are preserved in [the 28 November report](docs/real-media-verification-2026-11-28.md).
 
 ## Safe checks
 

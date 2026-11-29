@@ -1,6 +1,22 @@
 # Changelog
 
-All notable project changes are recorded here. M2–M8 foundations are on private remote `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`; local workflow hardening and OAuth callback work remain ahead of that remote while private Actions allowance is unverified.
+All notable project changes are recorded here. The implementation was fast-forward pushed to private remote `main` as `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4`; this entry records the related documentation follow-up.
+
+## Unreleased — 29 November 2026
+
+### Added
+
+- Added atomic local and S3-compatible persistent media storage with SHA-256 and byte-size verification, recovery, namespaced partial cleanup, and migration 006 for storage metadata.
+- Improved public campaign discovery label handling and prevented payout evidence from being attributed to multi-campaign containers.
+- Recorded a local M3–M5 USGS QA run while retaining `PENDING` rights, and preserved the previous NASA results and rights status.
+- Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
+
+### Verification
+
+- 96 tests passed; Ruff lint/format, `uv lock --check`, compileall, `git diff --check`, and the all-extras `pip-audit` passed.
+- GitHub access was restored for the repository owner; the 10 local commits were confirmed as descendants of remote `main`, then pushed without force. Live Turso and R2 operations remain unverified.
+- No new hosted workflow was dispatched because the billing allowance could not be read. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
+- The USGS sample produced 9 transcript segments, 42 word timings, 4 scene intervals, and three rendered candidates; the selected 4.33-second output passed media validation and visual spot checks, while remaining unauthorized for campaign use.
 
 ## Unreleased — 27 November 2026
 

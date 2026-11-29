@@ -9,7 +9,7 @@
 
 ## Migrations
 
-`migrations/001_initial.sql` is the M1 baseline schema. Migrations 002–005 add campaign discovery/evidence/deadlines and media, integrations, quotas, jobs, metrics, and ledger support. The migration runner applies ordered SQL files once and records the filename in `schema_migrations`; rerunning is idempotent. Migrations are forward-only; no automatic down migration is supplied. Back up the database before future schema changes.
+`migrations/001_initial.sql` is the M1 baseline schema. Migrations 002–006 add campaign discovery/evidence/deadlines, media, integrations, quotas, jobs, metrics, ledger support, and persistent-media backend/key fields. The migration runner applies ordered SQL files once and records the filename in `schema_migrations`; rerunning is idempotent. Migrations are forward-only; no automatic down migration is supplied. Back up the database before future schema changes.
 
 Dates are stored as UTC ISO strings where application code writes them. Foreign keys are enabled by the connection factory. Unique keys provide dedupe for campaign provider IDs, media hashes, jobs, posts and ledger identities where applicable.
 
@@ -23,4 +23,4 @@ After configuring the secrets, run `turso-smoke.yml`. It performs `clipforge db 
 
 ## Persistent-media limitation
 
-The database stores paths and metadata, but source and rendered files live under local storage. GitHub-hosted runners are ephemeral; a Turso database alone does not persist media. No object storage provider/bucket is configured. Never treat a path from one runner as available on another.
+Source and rendered assets can be configured to use the S3-compatible storage backend described in [media storage](media-storage.md), but no provider endpoint, bucket, or credentials are configured. GitHub-hosted runners are ephemeral; a Turso database alone does not persist media. Cross-workflow media recovery therefore remains unverified. Never treat a path from one runner as available on another.

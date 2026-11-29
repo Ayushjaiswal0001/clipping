@@ -1,175 +1,79 @@
 # CLIPFORGE — Project Status & Completion Tracker
 
-Last reviewed: 28 November 2026
-Evidence basis: local verification recorded in [the execution log](docs/AUTONOMOUS_EXECUTION_LOG.md); current repository state checked on this review.
+Last reviewed: 29 November 2026 (Asia/Calcutta)
+Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [production acceptance](docs/PRODUCTION_ACCEPTANCE.md), and dated media reports.
 
-## Status legend
+## Decision
 
-- [x] Implemented and verified at the stated level.
-- [~] Implemented partially or tested only in limited conditions.
-- [ ] Not completed.
-- [!] Blocked by external requirements.
-- [?] Requires further verification.
+**Not production ready.** The local pipeline, safety controls, and persistent-storage abstraction are verified. Real Turso/R2 operations, hosted-runner allowance, account authorization, and campaign-use rights remain unverified.
 
-## Repository state
+## Repository and GitHub
 
-- The last successful GitHub check reported the repository as private and remote `main` at `cde7c7cb3da7e96a0669c02d24312571de00a5c7`. A current read-only recheck could not resolve the private repository (GitHub API 404; the unauthenticated Git probe also returned not found).
-- The local `origin/main` tracking ref remains at `cde7c7cb3da7e96a0669c02d24312571de00a5c7` and is stale. Local `main` contains additional committed workflow, security/OAuth, media-render, and verification work; no current remote comparison or push was possible.
-- M2–M8 implementation is pushed. The latest successful remote CI run is `46038844179` at `cde7c7c`.
-- Workflow credential hardening, loopback OAuth callback, and media-render fixes are committed and verified locally; they have not yet been pushed.
-- M0/M1 was preserved. No destructive Git operation was used.
-- `git diff --check` passes (Git emits CRLF normalization warnings for README.md and SECURITY.md).
+- Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
+- Authenticated as the correct owner account with admin and push permission. Remote main at cde7c7c was fetched and verified as an ancestor of local main with zero remote-only commits.
+- Implementation commit 59e98cef7c7c57f0c322fa9d82bf755a9e3729d4 was pushed by fast-forward. No force-push was used. The project-state records are maintained in separate documentation commits.
+- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
+- Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
+- The owner billing endpoint requires OAuth scope user; the current token has gist, read:org, repo, and workflow. Remaining hosted minutes are unknown. No new hosted run was started. Branch-protection inspection returned HTTP 403.
+- The implementation commit includes GitHub’s documented [skip ci] marker to avoid starting a private hosted runner while its allowance is unknown. Schedules remain gated because CLIPFORGE_AUTOMATION_ENABLED is not configured.
 
-## Security review — 28 November 2026
+## Verification completed locally
 
-- [x] Static security review completed for the local source snapshot; two low-severity campaign parsing/output findings and one OAuth local-request timeout issue were fixed and covered by regression tests.
-- [x] Locked `cryptography` updated from 46.0.7 to 50.0.2 after OSV and PyPI audits; both post-upgrade feeds report no known vulnerabilities.
-- [x] OAuth code paths, token storage, publishing gates, media/process paths, database operations, and workflow permissions were inspected. No additional source-level defect was confirmed in those areas.
-- [!] Daybreak advisory access returned `not_granted`; local source review and dependency checks still ran.
-- [ ] GitHub branch-protection rules and remote dependency-alert state were not accessible through the connected read-only interface.
-- [!] Live Meta, Turso, Content Rewards, and cloud workflow behavior remain unverified because credentials or authorization were not available.
+- 96 unit and integration tests passed.
+- Ruff lint and format checks, uv lock --check, Python compileall, and git diff --check passed.
+- pip-audit of the all-extras locked dependency export reported no known vulnerabilities.
+- High-confidence credential-pattern scan was clean.
+- Local CLI config check, doctor, database health, and publishing dry-run passed. The publishing dry-run sent no Meta request.
+- Cloud credentials were checked without printing values: Turso URL/token and R2 endpoint/keys are absent.
 
-## M0–M1: Foundation
+## Milestones
 
-- [x] Repository foundation.
-- [x] Typed configuration.
-- [x] SQLite support.
-- [x] Turso connection implementation (remote operation not verified).
-- [x] Initial schema and migrations.
-- [x] CLI setup and health.
-- [x] Credential redaction.
-- [x] Disabled-by-default automation.
-- [x] Initial CI.
+### M0–M1: foundation — complete locally
 
-## M2: Campaign intelligence
+Typed configuration, SQLite, Turso driver integration, migrations, CLI health, redaction, disabled-by-default automation, and CI foundation are implemented. Live Turso use is still blocked by missing credentials.
 
-- [x] Read-only Content Rewards adapter.
-- [x] Campaign discovery foundation.
-- [x] Campaign storage.
-- [x] Deduplication.
-- [x] Evidence tracking.
-- [x] Eligibility and ranking foundation.
-- [x] Expiry monitoring foundation.
-- [~] Campaign detail retrieval (public rendered campaign detail is not present in the permitted adapter response).
-- [~] Campaign profitability verification (financial evidence is incomplete; no positive ranking is produced from unknown inputs).
-- [~] Persistent cloud discovery (workflow exists locally; it is not deployed or scheduled on GitHub).
-- [ ] Reliable eligibility verification for the two actual campaigns; both remain `UNKNOWN`.
-- [ ] Verified campaign ranking for the two actual campaigns; both remain `UNRANKED`.
-- [!] Gated campaign information and account-owner eligibility/rights verification.
+### M2: campaign intelligence — partial
 
-## M3: Source ingestion
+- Read-only Content Rewards discovery supports the current public card labels View, Show, and Preview. It safely avoids assigning reward values from shared multi-campaign containers.
+- The latest public listing stored 74 records; the local database contains 75 campaigns. All 75 remain eligibility UNKNOWN and zero have a profitability score. The evidence table currently contains 44 OBSERVED and 46 UNKNOWN facts.
+- Public details were refreshed for the two previously tracked campaigns. Eligibility, accepting status, payout terms, budget, and campaign rights remain incomplete. Both stay UNRANKED.
+- No campaign was joined and no content was submitted.
 
-- [x] Local media ingestion.
-- [x] Hashing and duplicate checks.
-- [x] Metadata extraction.
-- [x] Rights records.
-- [x] Quota checks.
-- [x] Synthetic ingestion verification.
-- [!] Real authorized source-media verification (a NASA API sample was processed locally for QA with rights state `PENDING`; campaign/commercial reuse permission for its identifiable person was not established).
-- [ ] Cloud source ingestion.
-- [!] Persistent cloud media storage (provider and credentials not configured).
+### M3: source ingestion — local partial
 
-## M4: AI clipping
+Hashing, metadata, rights records, deduplication, quotas, and local recovery are tested. A 20.05-second excerpt from an official USGS item page marked Public Domain was ingested for internal QA with rights PENDING. No live cloud ingestion was possible.
 
-- [x] CPU transcription implementation.
-- [x] Scene and silence analysis.
-- [x] Candidate generation.
-- [x] Explainable clip scoring foundation.
-- [x] Synthetic end-to-end test.
-- [~] Real-media accuracy verification (one caption-based CPU Whisper comparison; see [the dated report](docs/real-media-verification-2026-11-28.md)).
-- [~] Real speaker and context quality evaluation (one interview sample; no independent human or speaker evaluation).
-- [~] Representative real-media clip testing (one selected clip only; the representative set remains incomplete).
+### M4: AI clipping — local partial
 
-## M5: Video rendering
+CPU faster-whisper small INT8 produced 9 English segments and 42 word timings from the USGS excerpt. Scene detection found 4 intervals. Three candidate/render outputs were checked; the heuristic READY label is not editorial, rights, or campaign approval. One short single-speaker clip was selected for crop/subtitle inspection; two others were rejected in visual review for a speaker change or an end-card transition.
 
-- [x] FFmpeg rendering.
-- [x] Vertical video output.
-- [x] Subtitle generation.
-- [x] Output validation.
-- [x] Synthetic rendering test.
-- [~] Visual quality verification (one 1080×1920 NASA sample render was frame-reviewed; see [the dated report](docs/real-media-verification-2026-11-28.md)).
-- [~] Varied real-footage crop testing (one 16:9 source only; more subjects and compositions remain to be tested).
-- [~] Real subtitle readability review (one sample checked after fixing seek alignment and style; independent review remains open).
+### M5: rendering — local partial
 
-## M6: Instagram
+The selected 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2,966,507 bytes. Validation passed, mean volume was -19.1 dBFS, black-frame duration was 0, and audio/video stream durations differed by about 0.013 seconds. Frames showed the face centered and subtitles readable in the lower safe area. Rights remain PENDING; publishing_ready is false. See [29 November media verification](docs/real-media-verification-2026-11-29.md). The earlier NASA results and their PENDING rights status remain in [the 28 November report](docs/real-media-verification-2026-11-28.md).
 
-- [x] Official Meta integration interfaces.
-- [x] OAuth implementation foundation.
-- [x] Owner-initiated loopback OAuth callback and CLI flow (local HTTP test with mocked Meta responses only).
-- [x] Mock tests.
-- [x] Dry-run publishing (no Meta request sent).
-- [x] Disabled-by-default publishing.
-- [!] Meta app configuration.
-- [!] Account authorization.
-- [ ] Real account permission verification.
-- [ ] Authorized real publishing test.
+### M6–M7: publishing and submissions — disabled/manual
 
-## M7: Campaign submissions and revenue
+Meta app/account authorization is absent. Publishing remains disabled. Campaign submissions remain manual; no join, post, or submission was performed.
 
-- [x] Manual deadline task foundation.
-- [x] Duplicate safeguards.
-- [x] Revenue ledger foundation.
-- [~] Submission workflow (manual urgent tasks only; no auto-submission).
-- [ ] Official submission integration where permitted.
-- [ ] Verified submission response handling.
-- [ ] Actual reward verification.
-- [ ] Payout reconciliation.
+### M8: operations — local partial
 
-## M8: Analytics and operations
+Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
-- [x] Local reports.
-- [x] Metrics foundation.
-- [x] Usage tracking.
-- [x] Job recovery foundation.
-- [x] Workflow definitions (local files only).
-- [~] Cloud deployment (the remote workflows were last verified on `cde7c7c`; current remote access is unavailable, and only CI has a recorded successful hosted run).
-- [!] Persistent cloud operations (Turso and media storage are not configured).
-- [!] External notifications (no destination configured).
-- [ ] Operational monitoring in a deployed environment.
+### M9: cloud synchronization — implementation pushed, operations blocked
 
-## M9: Cloud deployment
+The implementation is on remote main at 59e98ce. All eight remote workflows are visible and active. No new cloud execution was started because runner allowance is unknown. Turso and R2 operations remain unverified.
 
-- [x] Commit and push verified M2–M8 implementation (`bc05e17` and `cde7c7c`).
-- [!] Push local workflow-hardening, security/OAuth, status, and media-render commits (GitHub access returned 404; hosted-runner remaining allowance is also unknown).
-- [~] Verify private repository and all eight workflows on remote `main` (last verified on `cde7c7c`; current recheck returned 404 and could not confirm present state).
-- [x] Execute CI on `cde7c7c`; run `46038844179` completed successfully.
-- [!] Configure Turso secrets and verify remote read/write.
-- [!] Configure persistent media storage.
-- [ ] Verify cloud media read/write.
-- [~] Execute other safe GitHub workflows (manual runs held because remaining included compute cannot be verified from the current token).
-- [~] Verify scheduled operations (schedules are gated by `CLIPFORGE_AUTOMATION_ENABLED`; no repository variables are configured).
-- [ ] Verify job recovery in cloud.
+### M10: production acceptance — blocked
 
-## M10: Final production verification
+Remote database transactions/recovery, real object upload/download across workflows, hosted workflow execution under a verified zero-charge allowance, campaign eligibility/payout evidence, owner-authorized media use, and Meta account verification remain open.
 
-- [!] Real authorized video end-to-end test (local NASA QA remains rights-pending; no authorized account-use source was verified).
-- [ ] At least three representative clips where source material permits.
-- [~] Rendering quality audit on representative real footage (one source/clip reviewed; the representative set remains open).
-- [ ] Database recovery test against remote Turso.
-- [ ] Storage recovery test against configured cloud storage.
-- [ ] Workflow reliability test in GitHub Actions.
-- [~] Security review (local code review and managed Standard scan completed; Daybreak access and some GitHub security-control views were unavailable).
-- [~] Resource and quota audit (local quota checks exist; cloud limits remain unverified).
-- [~] Documentation (local operating and integration documentation exists; production setup remains blocked).
-- [~] Clean-machine setup verification (fresh isolated Python environment and package cache passed on this Windows host; see [the verification report](docs/clean-setup-verification-2026-11-28.md); a separate host/account remains untested).
-- [x] Final production-readiness report (decision is **NOT PRODUCTION READY**; unresolved acceptance blockers are listed in [the report](docs/production-readiness-report-2026-11-28.md)).
+## External blockers
 
-## Current external blockers
+1. GitHub Actions remaining minutes and overage controls; the billing API requires the missing user OAuth scope.
+2. Turso database URL/token and a successful remote migration/read/write/reconnect test.
+3. A private Standard R2 bucket and scoped credentials, with spend controls, followed by live integrity and cross-workflow recovery checks.
+4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.
+5. Meta app credentials and owner-initiated account authorization.
+6. Any approved notification destination, if external alerts are required.
 
-1. Turso account/database credentials and remote read/write verification.
-2. Persistent cloud media storage configuration and credentials.
-3. An owner-authorized real video and rights evidence for representative end-to-end testing.
-4. Meta app configuration and Instagram account authorization.
-5. Content Rewards account eligibility, gated campaign rules, and rights evidence.
-6. GitHub Actions included-usage allowance for further manual private-runner jobs; the current token lacks the `user` scope required by the billing API, and no scope was added.
-7. An authorized notification destination, if external alerts are required.
-
-## Next priorities
-
-1. [x] Review and protect the existing implementation; commit `bc05e17` excludes ignored generated data and contains no credentials.
-2. Confirm a zero-charge allowance for private-runner workflows; then push the local commits and dispatch the publishing dry-run and synthetic media smoke test.
-3. Confirm whether a permitted official method can retrieve detailed campaign data; preserve `UNKNOWN` until then.
-4. Configure Turso secrets and run the remote read/write smoke workflow.
-5. Run the pipeline using owner-authorized media when supplied.
-6. Configure and verify persistent media storage and quotas.
-7. Verify scheduled operations and cloud recovery; keep publishing disabled.
+See [next owner actions](docs/NEXT_ACTION.md).

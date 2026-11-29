@@ -1,14 +1,33 @@
 # External blockers
 
-Only the following require account-owner setup or outside-provider action. Do not commit credentials.
+Current state as of 29 November 2026. Do not commit credentials.
 
-1. **Persistent database:** create a Turso database in an account you control, keep overages disabled for the zero-budget target, and add repository Actions secrets TURSO_DATABASE_URL and TURSO_AUTH_TOKEN. The owner-account secret list is empty. Run turso-smoke.yml and confirm write/read-back before enabling scheduled workflows.
-2. **GitHub Actions usage:** the repo is private and standard hosted-runner usage draws from the owner account's included compute allowance; overage is billed. The billing API requires an OAuth `user` scope that the current token lacks. Confirm remaining allowance and an account budget/stop limit before dispatching further private-runner smoke jobs. Current scheduled jobs remain gated because no repository variable is configured.
-3. **Instagram authorization:** create/configure a Meta Business app and supply its numeric App ID, App Secret, exact redirect URI, and token-encryption key through a secret manager. The account owner must complete official Business Login for @clipnest7876 and grant the required scopes. Publishing must remain disabled until account identity and API permissions are verified.
-4. **Content Rewards eligibility and rights:** the owner must link and verify the Instagram account in Content Rewards, confirm age/country/creator requirements, and voluntarily review any campaign terms, hidden requirements, asset license, and third-party rights. ClipForge has not joined either campaign. No post will be submitted during M2.
-5. **Persistent media storage:** choose and provision a storage bucket/account if cloud media processing is required. No provider or credentials are configured, and GitHub runners do not preserve local media between jobs.
-6. **Authorized real-media test:** provide a source with documented rights for the intended account and campaign use, including recognizable people, music, and any third-party material. A NASA interview was processed locally for QA only; its rights record remains `PENDING` and it is not cleared for promotional or campaign use.
-7. **External alerts:** choose an authorized notification destination and provide credentials only if an alert channel is wanted. Current submission urgency is visible through the CLI and manual workflow only.
-8. **Current GitHub access:** reconnect or grant the GitHub integration access to `Ayushjaiswal0001/clipping` before remote workflow inspection or push. The current read-only repository and file calls returned 404, the accessible-repository list was empty, and unauthenticated `git ls-remote` returned “Repository not found.” No remote write or workflow dispatch was attempted.
+## GitHub Actions allowance
 
-No other setup or purchase is required to run local tests and synthetic media checks.
+GitHub access is restored for the correct owner account. The repository is private, the account has push permission, and the implementation commit was pushed by fast-forward. All eight workflows are active; repo Actions secrets and variables are empty.
+
+The Actions billing endpoint returns 404 and advertises the required OAuth scope user. The current token scopes are gist, read:org, repo, and workflow. Remaining included minutes and overage controls are therefore unknown. No hosted workflow was dispatched. The implementation push used GitHub’s documented skip-ci commit marker; no scheduled workflow body runs without CLIPFORGE_AUTOMATION_ENABLED=true. Branch-protection inspection returned HTTP 403, so protection requirements remain unverified.
+
+## Turso
+
+TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are absent from the local environment, and the repository Actions secret list is empty. Remote connection, migration, read/write, transaction, reconnection, and cross-workflow persistence have not been exercised. Mocked driver tests and local SQLite tests pass.
+
+## Persistent media storage
+
+The repository now supports local storage and an S3-compatible backend suitable for Cloudflare R2. No endpoint, bucket, or access credentials are configured. Unit tests use a fake S3 client and local filesystem; no live provider upload/download or recovery test was run.
+
+Cloudflare R2 currently includes 10 GB-month Standard storage, 1 million Class A requests, 10 million Class B requests, and free egress each month. The free tier excludes Infrequent Access storage. Usage above allowances is billable; see [current Cloudflare pricing](https://developers.cloudflare.com/r2/pricing/). No bucket or paid resource was provisioned.
+
+## Campaign eligibility and rights
+
+Public discovery and detail reads do not prove account-specific eligibility or campaign payout. The local database has 75 records; all remain UNKNOWN and none has a profitability score. No campaign was joined and no content was submitted.
+
+The NASA and USGS media records remain rights PENDING for ClipForge publishing. The USGS item page labels the file Public Domain for copyright purposes, but this QA run did not establish releases, endorsement rights, or campaign-specific clearance.
+
+## Meta authorization
+
+No Meta App credentials or owner-authorized Instagram grant are configured. Publishing is disabled. No post was published.
+
+## Optional alerts
+
+No alert destination or credentials are configured.
