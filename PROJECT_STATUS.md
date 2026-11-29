@@ -10,8 +10,7 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- GitHub access is restricted to `Ayushjaiswal0001`. The configured fetch and push URLs are both `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated API identity was verified as that account, while unauthenticated access returned 404 for this private repository. A fresh fetch established remote `main` as an ancestor and the account's push permission as true. Reliability commit `f7f387f` and evidence documentation commit `f79f488` were pushed by normal fast-forward; post-push fetch and authenticated API both returned `f79f488c2c1456b373937efe6344144a2eda325b`. No force-push was used.
-- Earlier fast-forward pushes `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` and `0ebf5104a0d3fc79ccbcf059c86a523969d06932` remain in history. The final status/log checkpoint is being synchronized with the same account and fast-forward-only policy.
+- GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; the authenticated API identity was verified as that account. Latest verified remote `main` is `fdc7c49f06da6cd11356f50fd17a547814ffde01`, independently confirmed by `git fetch` and the authenticated commit API. Pushes were fast-forward only; no other account or force-push was used.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
 - The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
@@ -19,9 +18,9 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 ## Verification completed locally
 
-- 99 unit and integration tests passed, including concurrent quota and queue-claim tests and render-cache recovery.
-- Ruff lint and format checks, uv lock --check, Python compileall, and git diff --check passed.
-- pip-audit of the all-extras locked dependency export reported no known vulnerabilities.
+- 104 unit and integration tests passed, including concurrent quota and queue-claim tests, render-cache recovery, editorial review gates, campaign-platform publishing/submission gates, and a composed synthetic end-to-end test.
+- Ruff lint and format checks, `uv lock --check`, Python compileall, and `git diff --check` passed after the latest implementation changes.
+- `pip-audit` of the all-extras/all-groups locked dependency export reported no known vulnerabilities against OSV and PyPI; no dependency changed in the latest implementation.
 - High-confidence credential-pattern scan was clean.
 - Local CLI config check, doctor, database health, and publishing dry-run passed. The publishing dry-run sent no Meta request.
 - Cloud credentials were checked without printing values: Turso URL/token and R2 endpoint/keys are absent.
@@ -49,7 +48,7 @@ CPU faster-whisper small INT8 produced 9 English segments and 42 word timings fr
 
 ### M5: rendering — local partial
 
-The selected USGS 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2,966,507 bytes. Its rights remain `PENDING`, and `publishing_ready=false`. Three separate Sintel outputs passed technical validation at 1080×1920/30 FPS H.264/AAC, with zero detected black frames and 13 ms audio/video duration differences. All three hashes match their database records and each has an attribution sidecar. The license permits commercial source reuse with attribution, but these internal outputs have not been posted and still need campaign-specific clearance. The earlier NASA results and their `PENDING` rights status remain in [the 28 November report](docs/real-media-verification-2026-11-28.md).
+The selected USGS 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2,966,507 bytes. Its rights remain `PENDING`, and `publishing_ready=false`. Three separate Sintel outputs passed technical validation at 1080×1920/30 FPS H.264/AAC, with zero detected black frames and 13 ms audio/video duration differences. All three hashes match their database records and each has an attribution sidecar. New renders require an explicit persisted editorial review approval; heuristic `READY` is only a shortlist status. The clips have not been posted and still need campaign-specific clearance. The earlier NASA results and their `PENDING` rights status remain in [the 28 November report](docs/real-media-verification-2026-11-28.md).
 
 ### M6–M7: publishing and submissions — disabled/manual
 
@@ -59,9 +58,9 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
-### M9: cloud synchronization — source synchronization in progress; cloud operations blocked
+### M9: cloud synchronization — source synchronization verified; cloud operations blocked
 
-The reliability implementation and verification records are on remote `main` at the verified checkpoint `f79f488c2c1456b373937efe6344144a2eda325b`; all eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
+The reliability and editorial/platform safety implementation are on remote `main` at `fdc7c49f06da6cd11356f50fd17a547814ffde01`; all eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 

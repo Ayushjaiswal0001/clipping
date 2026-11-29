@@ -24,6 +24,10 @@ The 29 November public listing recheck returned 73 cards, no visible campaign ra
 
 NASA and USGS records remain rights `PENDING`. Sintel is separately authorized for commercial copyright reuse under CC BY 3.0 when attribution and exclusions are honored. That does not establish that any campaign accepts the footage or its outputs. Three local QA clips have attribution sidecars; none was posted or submitted.
 
+Candidate scores and `READY` labels are heuristic shortlisting signals, not editorial approval. Rendering now requires a separate persisted human editorial review decision with actor and evidence. Campaign-specific approval and commercial eligibility remain unresolved.
+
+Publishing and manual submission preparation both fail closed unless the campaign's stored accepted-platform evidence includes Instagram. The current public snapshot does not expose this evidence, so those gates remain closed.
+
 ## Meta authorization
 
 No Meta App credentials or owner-authorized Instagram grant are configured. Publishing is disabled. No post was published.

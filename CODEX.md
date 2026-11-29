@@ -48,6 +48,7 @@ These rules apply to every future Codex session.
 ## 1. Preserve existing work
 
 - Inspect the repository before making changes.
+- Use only the verified GitHub identity `Ayushjaiswal0001` and repository `Ayushjaiswal0001/clipping`; never push or publish project code from another account or to another remote.
 - Preserve all working features.
 - Never overwrite valid implementations without justification.
 - Never discard uncommitted work.

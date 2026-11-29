@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The 29 November reliability implementation and its evidence documentation were pushed by fast-forward to the private remote; see the execution log for verified hashes. Final status-record synchronization is also fast-forward only.
+All notable project changes are recorded here. The 29 November reliability and editorial/platform safety implementation were pushed by fast-forward to the private remote; see the execution log for verified hashes. These acceptance records are synchronized separately with the same fast-forward-only policy.
 
 ## Unreleased — 29 November 2026
 
@@ -12,12 +12,15 @@ All notable project changes are recorded here. The 29 November reliability imple
 - Serialized quota consumption and queue claims; guarded job failure and stale recovery updates; added render/transcription locks, render-cache integrity recovery, transcript reuse, and scene-result caching.
 - Added a separate local Sintel M3–M5 run under the Blender Foundation's CC BY 3.0 commercial reuse terms with required attribution. NASA and USGS rights records remain unchanged.
 - Recorded a fresh read-only 73-card campaign snapshot; eligibility and profitability remain unknown where account and campaign payout evidence is missing.
+- Added explicit human editorial review records; rendering now fails closed until a candidate is approved with an actor and evidence. Rejected candidates cannot be approved later.
+- Added a composed synthetic end-to-end test that exercises local ingest, transcription, FFmpeg scene detection/rendering, editorial review, fake object storage, a no-network publishing dry run, submission blocking without a verified post, empty analytics, and an empty revenue ledger.
+- Tightened publishing and submission preparation to reject campaigns without an explicitly recorded Instagram platform allowance.
 - Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
 
 ### Verification
 
-- 99 tests passed, including concurrent quota/claim checks; Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. Re-exported all extras and dependency groups from the lock (excluding the editable project itself); `pip-audit` reported no known vulnerabilities against either OSV or PyPI. No dependency changed in this continuation.
-- GitHub access is verified only for `Ayushjaiswal0001`. Prior implementation and readiness commits are on remote `main`; the additional reliability changes are handled through ancestry-checked fast-forward pushes. Live Turso and R2 operations remain unverified.
+- 104 tests passed, including concurrent quota/claim checks, explicit editorial approval, accepted-platform enforcement and the composed end-to-end case; Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. The locked all-extras/all-groups third-party dependency audit reported no known vulnerabilities against OSV or PyPI. No dependency changed in this continuation.
+- GitHub access is verified only for `Ayushjaiswal0001`. The editorial/platform safety implementation is on remote `main` at `fdc7c49f06da6cd11356f50fd17a547814ffde01`; subsequent record changes are pushed only after fast-forward ancestry checks. Live Turso and R2 operations remain unverified.
 - The correct owner's Actions budget is `$0.00` with usage blocked; no new hosted workflow was dispatched and no budget setting was changed. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
 - The USGS sample produced 9 transcript segments, 42 word timings, 4 scene intervals, and three rendered candidates; the selected 4.33-second output passed media validation and visual spot checks, while remaining unauthorized for campaign use.
 - Sintel produced 11 English segments, 60 word timings, 90 scenes, 130 silence intervals (193.101 seconds), and three retained verified outputs. All were 1080×1920/30 FPS H.264/AAC with 13 ms audio/video duration difference, burned-in captions, matching stored hashes, zero detected black frames, and attribution sidecars. Static center-crop quality is mixed and campaign clearance remains unknown.

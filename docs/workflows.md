@@ -2,9 +2,9 @@
 
 ## Verified remote state
 
-The private repository is accessible under the correct owner account, `Ayushjaiswal0001`, and Actions are enabled with all eight workflows active. Implementation commit `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` is on remote `main`; this documentation set records its follow-up. Every workflow grants only `contents: read`, external actions are pinned to full commit SHAs, and every checkout sets `persist-credentials: false`.
+The private repository is restricted to the correct owner account, `Ayushjaiswal0001`, and Actions are enabled with all eight workflows active. Latest verified remote `main` at this review is `fdc7c49f06da6cd11356f50fd17a547814ffde01`. Every workflow grants only `contents: read`, external actions are pinned to full commit SHAs, and every checkout sets `persist-credentials: false`.
 
-The latest recorded successful hosted run is CI run `46038844179` for `cde7c7c`; its logs show 65 tests passed in 10.992 seconds and all steps succeeded. Six other runs in the inspected history were skipped by guards. No new hosted execution was started because the remaining private-repository Actions minutes and overage settings could not be verified. The owner billing endpoint returned 404 and indicated that the current token lacks the `user` OAuth scope. The account Actions secret and variable lists are both empty. Branch protection could not be inspected (HTTP 403).
+The latest recorded successful hosted run is CI run `46038844179` for `cde7c7c`; its logs show 65 tests passed in 10.992 seconds and all steps succeeded. Six other runs in the inspected history were skipped by guards. The correct owner's Actions budget page now shows `$0.00` budget, `$0.00` spent, 100% used, and **Usage blocked**. The billing endpoint still requires unavailable OAuth `user` scope to surface included minutes. No new workflow was dispatched and no budget setting was changed. The account Actions secret and variable lists are empty. Branch protection could not be inspected (HTTP 403).
 
 ## Workflow inventory
 
@@ -27,4 +27,4 @@ The submission deadline monitor remains manual because GitHub schedules can be d
 
 ## Remaining operational limits
 
-The owner account currently has no repository Actions secrets. Turso workflows fail closed until `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured. GitHub-hosted compute for private repositories uses the account's included allowance and can be billed beyond it. The billing API requires an OAuth `user` scope that the current token does not have; no additional scope was requested. Further hosted smoke jobs are held until a zero-charge allowance is verified.
+The owner account currently has no repository Actions secrets. Turso workflows fail closed until `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured. Current hosted-runner usage is blocked by the zero-dollar Actions budget; no alternate account or paid allowance was used. Further hosted smoke jobs are held until the owner verifies an included zero-charge allowance and overage controls.
