@@ -526,14 +526,15 @@ def _graph_request(
     access_token: str,
 ) -> dict[str, Any]:
     values = dict(parameters)
-    values["access_token"] = access_token
+    headers = {"Authorization": f"Bearer {access_token}"}
     if method.upper() == "GET":
-        request = Request(f"{url}?{urlencode(values)}", method="GET")
+        request = Request(f"{url}?{urlencode(values)}", headers=headers, method="GET")
     else:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
         request = Request(
             url,
             data=urlencode(values).encode(),
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers=headers,
             method=method.upper(),
         )
     try:

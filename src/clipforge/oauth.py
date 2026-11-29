@@ -196,8 +196,12 @@ class MetaOAuth:
         long_response = self.transport(
             "GET",
             f"{INSTAGRAM_GRAPH_BASE}/access_token",
-            {"grant_type": "ig_exchange_token", "client_secret": self.config.client_secret},
-            short_token,
+            {
+                "grant_type": "ig_exchange_token",
+                "client_secret": self.config.client_secret,
+                "access_token": short_token,
+            },
+            None,
         )
         long_grant = _unwrap_data(long_response)
         access_token = str(long_grant.get("access_token") or "")
@@ -330,8 +334,8 @@ class MetaOAuth:
         response = self.transport(
             "GET",
             f"{INSTAGRAM_GRAPH_BASE}/refresh_access_token",
-            {"grant_type": "ig_refresh_token"},
-            grant.access_token,
+            {"grant_type": "ig_refresh_token", "access_token": grant.access_token},
+            None,
         )
         payload = _unwrap_data(response)
         access_token = str(payload.get("access_token") or "")
@@ -471,15 +475,17 @@ def _request_json(
     access_token: str | None,
 ) -> dict[str, Any]:
     values = dict(parameters)
+    headers: dict[str, str] = {}
     if access_token:
-        values["access_token"] = access_token
+        headers["Authorization"] = f"Bearer {access_token}"
     if method.upper() == "GET":
-        request = Request(f"{url}?{urlencode(values)}", method="GET")
+        request = Request(f"{url}?{urlencode(values)}", headers=headers, method="GET")
     else:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
         request = Request(
             url,
             data=urlencode(values).encode(),
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers=headers,
             method=method.upper(),
         )
     try:

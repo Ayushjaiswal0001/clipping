@@ -4,7 +4,7 @@ Current state as of 29 November 2026. Do not commit credentials.
 
 ## GitHub Actions allowance — included compute available; cloud worker gated
 
-GitHub access is limited to `Ayushjaiswal0001/clipping`; the fetch and push URL is `https://github.com/Ayushjaiswal0001/clipping.git`. After removing inherited token overrides and selecting the owner account, the authenticated CLI identity, private repository API, and push permission were verified as `Ayushjaiswal0001`. At this checkpoint, local `main` is `62166b95c3b8e4623a5d99e1cb5c339da3b0466f` and the owner-scoped Actions API lists the recent hosted runs below. Never use the inherited token identity. Repository Actions metadata lists all six expected Turso/Tigris secret names; values were not viewed. The `TURSO_AUTH_TOKEN` metadata timestamp is `2026-11-29T14:37:58Z`, before its failed run at `16:03:49Z`. No repository variables are configured.
+GitHub access is limited to `Ayushjaiswal0001/clipping`; the fetch and push URL is `https://github.com/Ayushjaiswal0001/clipping.git`. After removing inherited token overrides and selecting the owner account, the authenticated CLI identity, private repository API, and push permission were verified as `Ayushjaiswal0001`. This session fetched `origin/main` and confirmed local and remote main both at `117987090867f8bc851b8999cd64799e0a49a3e4` before the current local changes. Never use the inherited token identity. Repository Actions metadata lists all six expected Turso/Tigris secret names; values were not viewed. The `TURSO_AUTH_TOKEN` metadata timestamp remains `2026-11-29T14:37:58Z`, before its failed run at `16:03:49Z`. No repository variables are configured.
 
 The owner billing overview showed GitHub Free included compute at `$0.04 used / $12.00 included` and Actions storage at `0 / 0.5 GB` before the recent short hosted probes. The post-run meter has not been refreshed; no precise remaining allowance is claimed. No paid upgrade, overage, or billing change was authorized. Turso smoke `46281872126` failed its safe token-shape check before connecting. Operations recovery `46282570552` confirmed Tigris endpoint/bucket mapping, then received 403 at its initial `HeadObject`; the DB recovery job failed the same token check, and the worker was skipped. The prior CI `46280613395` passed 120 tests, lint, and format; synthetic media `46268591622` passed 19 integration tests, and publishing dry run `46268698801` confirmed no Instagram API request. All eight workflows retain contents-only permissions and publishing/submission guards; automation schedules remain opt-in. Branch-protection inspection remains unavailable (HTTP 403).
 
@@ -34,7 +34,7 @@ Publishing and manual submission preparation both fail closed unless the campaig
 
 ## Meta authorization
 
-`CLIPFORGE_META_APP_ID`, `CLIPFORGE_META_APP_SECRET`, `CLIPFORGE_META_REDIRECT_URI`, and `CLIPFORGE_TOKEN_ENCRYPTION_KEY` are absent from the local environment, and no owner-authorized Instagram grant is configured. Publishing is disabled. No post was published.
+`CLIPFORGE_META_APP_ID`, `CLIPFORGE_META_APP_SECRET`, `CLIPFORGE_META_REDIRECT_URI`, and `CLIPFORGE_TOKEN_ENCRYPTION_KEY` are absent from the local environment, and no owner-authorized Instagram grant is configured. Regular Meta API bearer tokens are now sent in Authorization headers, with a local regression test confirming the token is absent from normal request URLs and bodies. Meta transport tests are mocked; no real account authorization occurred. Publishing is disabled. No post was published.
 
 ## Optional alerts
 

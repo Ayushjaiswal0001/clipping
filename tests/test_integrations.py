@@ -21,9 +21,15 @@ from clipforge.oauth import (
     OAuthError,
     OAuthGrant,
     TokenVault,
+    _request_json,
 )
 from clipforge.oauth_callback import LocalOAuthCallbackServer, process_callback_query
-from clipforge.publishing import InstagramPublisher, MetaAPIError, PublishingBlocked
+from clipforge.publishing import (
+    InstagramPublisher,
+    MetaAPIError,
+    PublishingBlocked,
+    _graph_request,
+)
 
 
 class OAuthTests(unittest.TestCase):
@@ -104,7 +110,8 @@ class OAuthTests(unittest.TestCase):
         self.assertEqual(grant.account_type, "BUSINESS")
         self.assertEqual(calls[1][1], "https://graph.instagram.com/access_token")
         self.assertEqual(calls[1][2]["grant_type"], "ig_exchange_token")
-        self.assertEqual(calls[1][3], "short-lived-token")
+        self.assertEqual(calls[1][2]["access_token"], "short-lived-token")
+        self.assertIsNone(calls[1][3])
 
         vault = TokenVault(TokenVault.generate_key())
         credential_id = oauth.store_verified_grant(grant, vault=vault, now=self.now)
@@ -206,8 +213,11 @@ class OAuthTests(unittest.TestCase):
         )
         refreshed = oauth.refresh_long_lived_grant(old, now=self.now)
         self.assertEqual(calls[0][1], "https://graph.instagram.com/refresh_access_token")
-        self.assertEqual(calls[0][2], {"grant_type": "ig_refresh_token"})
-        self.assertEqual(calls[0][3], "old-token")
+        self.assertEqual(
+            calls[0][2],
+            {"grant_type": "ig_refresh_token", "access_token": "old-token"},
+        )
+        self.assertIsNone(calls[0][3])
         self.assertEqual(refreshed.expires_at, self.now + timedelta(seconds=5184000))
         self.assertEqual(refreshed.account_type, "BUSINESS")
 
@@ -247,6 +257,8 @@ class OAuthTests(unittest.TestCase):
         )
         self.assertEqual(refreshed_id, credential_id)
         self.assertEqual(calls[0][1], "https://graph.instagram.com/refresh_access_token")
+        self.assertIn("access_token", calls[0][2])
+        self.assertIsNone(calls[0][3])
         self.assertEqual(
             vault.get_credential(
                 self.database,
@@ -255,6 +267,49 @@ class OAuthTests(unittest.TestCase):
             ).access_token,
             "rotated-token",
         )
+
+    def test_meta_graph_requests_keep_bearer_tokens_out_of_urls_and_bodies(self):
+        class Response:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return None
+
+            @staticmethod
+            def read(_size):
+                return b"{}"
+
+        for module, function, method, parameters in (
+            (
+                "clipforge.oauth.urlopen",
+                _request_json,
+                "GET",
+                {"fields": "user_id,username"},
+            ),
+            (
+                "clipforge.publishing.urlopen",
+                _graph_request,
+                "POST",
+                {"creation_id": "container-id"},
+            ),
+        ):
+            with self.subTest(module=module), patch(module, return_value=Response()) as opener:
+                function(
+                    method,
+                    "https://graph.instagram.com/v27.0/me",
+                    parameters,
+                    "opaque-sensitive-token",
+                )
+                request = opener.call_args.args[0]
+                self.assertNotIn("opaque-sensitive-token", request.full_url)
+                self.assertEqual(
+                    request.get_header("Authorization"), "Bearer opaque-sensitive-token"
+                )
+                if request.data is not None:
+                    self.assertNotIn(b"opaque-sensitive-token", request.data)
 
 
 class OAuthCallbackTests(unittest.TestCase):

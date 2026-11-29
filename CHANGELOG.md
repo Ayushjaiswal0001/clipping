@@ -6,6 +6,8 @@ All notable project changes are recorded here. The 29 November reliability and e
 
 ### Added
 
+- Moved bearer-token authentication for regular Meta Graph API and publishing calls into the Authorization header; token exchange and refresh retain the documented query parameter. Added a regression test proving ordinary request URLs/bodies omit bearer tokens. No real Meta request or consent was performed.
+
 - Added atomic local and S3-compatible persistent media storage with SHA-256 and byte-size verification, recovery, namespaced partial cleanup, and migration 006 for storage metadata.
 - Improved public campaign discovery label handling and prevented payout evidence from being attributed to multi-campaign containers.
 - Recorded a local M3–M5 USGS QA run while retaining `PENDING` rights, and preserved the previous NASA results and rights status.
