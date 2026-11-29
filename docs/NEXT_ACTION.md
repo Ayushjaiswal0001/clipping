@@ -2,32 +2,22 @@
 
 Updated: 30 November 2026 (Asia/Calcutta).
 
-The requested single-job hosted transcription acceptance has run once and succeeded. Do not dispatch the worker again. The exact source, job, run, and status are recorded in [production acceptance](PRODUCTION_ACCEPTANCE.md) and the [execution log](AUTONOMOUS_EXECUTION_LOG.md).
+The requested single-job transcription and separate-process readback are complete. Do not dispatch the worker again.
 
-## Optional read-only confirmation
+## Verified readback
 
-If an authenticated Turso SQL console is available, independently confirm the completed job and transcript without changing remote data:
-
-```sql
-SELECT id, job_type, entity_id, status, attempts, max_attempts, completed_at
-FROM jobs
-WHERE id = '5b9f7299-3f2f-46f1-8888-6e61e67f43c6';
-
-SELECT id, source_id, language, model_name, status,
-       json_array_length(segments_json) AS segment_count
-FROM transcripts
-WHERE source_id = '775a9084-7743-43de-bace-55db9e45feb0';
-```
-
-This independent readback was not available to the current session: no Turso credentials are present locally and desktop UI automation returned `Access is denied`. The hosted worker returned `SUCCEEDED`; implementation commits the transcript row before completing the job. Do not paste credentials into chat or put them in a file.
+- Job `5b9f7299-3f2f-46f1-8888-6e61e67f43c6`: `SUCCEEDED`, attempts `1/5`.
+- Source `775a9084-7743-43de-bace-55db9e45feb0`: `AUTHORIZED`, `AUTHORIZED_URL`, expected SHA-256 retained, CC BY 3.0 evidence and required credit attached.
+- Transcript `6cb2bdda-0336-43e3-a9f1-10a789e5b730`: `COMPLETE`, English, 11 segments; segment data SHA-256 `dc3fa57fd8fb15633657c3797313e1c9c52c21f1b398d6d16d46f3c825c93672`.
+- Readback run [`46305179229`](https://github.com/Ayushjaiswal0001/clipping/actions/runs/46305179229) queried Turso on two separate hosted runners. Both matched the job/source/transcript IDs and content hash. The first runner logged all segment timestamps and text in the private run log; see the [execution log](AUTONOMOUS_EXECUTION_LOG.md).
 
 ## Remaining release gates
 
-- Before any additional hosted run, refresh GitHub included Actions usage. The last observed meter was `$0.16 / $12.00` before three subsequent workflows; their rounded Linux usage implies about `$0.042`, but the current meter was not refreshed. Never enable paid overages.
-- Cloud retry/dead-letter/abrupt-loss behavior remains untested; do not manufacture a failure for this single-job acceptance.
-- The cloud job performed transcription only. Candidate editorial review, rendering, and rendered-object retrieval are outside this completed run.
+- Full cloud M3–M5 acceptance still needs candidate review, rendering, and rendered-object retrieval.
+- Retry, dead-letter, and induced stale-lease recovery were not exercised in cloud. Do not manufacture a failure for the successful single-job acceptance.
+- Before any further hosted run, refresh GitHub included Actions usage. The last meter was `$0.16 / $12.00` before the later runs; rounded Linux usage implies about `$0.054` added and ~$`$11.79` remaining, but that is an estimate, not a current meter. Never enable paid overages.
 - Obtain campaign-specific rights, Instagram/account eligibility, payout terms, and Meta authorization through owner-controlled official steps before any campaign use. Do not join, submit, publish, or transact without explicit authorization.
-- Keep NASA/USGS rights `PENDING`, unverified campaign states `UNKNOWN`/`UNRANKED`, and revenue unverified until real evidence exists.
+- Keep NASA/USGS rights `PENDING`, unverified campaign states `UNKNOWN`/`UNRANKED`, and revenue unverified until genuine evidence exists.
 
 ## Repository rules
 

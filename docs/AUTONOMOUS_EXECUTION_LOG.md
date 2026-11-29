@@ -289,3 +289,27 @@
 - The transcription code persists a transcript row and commits it before returning; its row status is `COMPLETE` if segments exist or `PARTIAL` otherwise. The job success transition is committed afterward. This run is evidence that the remote write path completed, but no separate post-run SQL readback of the transcript row, status, language, segment count, or transcript text was obtained. Local Turso and storage secrets are absent, and the desktop UI helper returned `GetCursorPos failed: Access is denied`; no UI or remote DB data was altered to work around that limitation. Do not dispatch the worker again.
 - This acceptance was transcription-only. Candidate review, rendering, rendered-object retrieval, campaign eligibility/rights, Meta OAuth, publication, submission, and payout were not performed. NASA/USGS rights remain `PENDING`; campaign evidence stays `UNKNOWN` / `UNRANKED`; publishing and submission remain disabled. No financial action occurred.
 - Hosted CI [`46300343306`](https://github.com/Ayushjaiswal0001/clipping/actions/runs/46300343306) had passed 124 tests, lint, and formatting on the implementation commit. No tests were rerun because only documentation changed. Updated `PROJECT_STATUS.md`, `BLOCKERS.md`, `CHANGELOG.md`, `docs/NEXT_ACTION.md`, `docs/PRODUCTION_ACCEPTANCE.md`, and this log; the documentation-only `[skip ci]` commit was pushed by fast-forward after ancestry verification, and the final remote hash was checked against both fetched `origin/main` and the owner-scoped API.
+
+## 30 November 2026 — independent transcript readback and attribution verification
+
+- Added a manual, read-only verification mode to `operations-recovery.yml` plus `scripts/verify_sintel_transcript.py`. It is pinned to the one known job/source and performs parameterized `SELECT` queries only; it does not migrate or write the database. In this mode the recovery, object-probe, and worker jobs are skipped, and publishing/submission/production flags are false. Two jobs run on separate hosted runners; the second must match the first job's transcript JSON SHA-256.
+- The workflow-safety module passed 10 targeted tests; Ruff check/format and `git diff --check` passed. Full tests were not rerun. The verifier commit `40d74cdae86dc426f635c0c820308be8bdf23723` was pushed by a normal fast-forward to `Ayushjaiswal0001/clipping`; owner-scoped API and fetched remote hashes matched. No force-push occurred.
+- Dispatched readback run [`46305179229`](https://github.com/Ayushjaiswal0001/clipping/actions/runs/46305179229) once with readback enabled and storage/worker disabled. Both separate runner jobs succeeded. The other three jobs were skipped. The first read reported job `5b9f7299-3f2f-46f1-8888-6e61e67f43c6` as `SUCCEEDED`, attempt `1/5`; transcript `6cb2bdda-0336-43e3-a9f1-10a789e5b730` as `COMPLETE`, model `faster-whisper:small:cpu-int8`, language `en`, 11 segments; the second read fetched that same transcript row and matched SHA-256 `dc3fa57fd8fb15633657c3797313e1c9c52c21f1b398d6d16d46f3c825c93672`.
+- Both reads verified the media record is source `775a9084-7743-43de-bace-55db9e45feb0`, `AUTHORIZED`, `AUTHORIZED_URL`, source SHA-256 `1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8`, with the CC BY 3.0 evidence, exclusions, and required credit `© copyright Blender Foundation | durian.blender.org` still attached. Copyright attribution does not grant campaign-specific clearance.
+- Transcript segments read from Turso (timestamps are seconds):
+
+  1. `117.680–120.260` — “You're a fool for traveling alone so completely unprepared.”
+  2. `120.980–122.860` — “You're lucky your blood's still flowing.”
+  3. `127.340–131.220` — “So, what brings you to the land of the gatekeepers?”
+  4. `135.010–136.250` — “I'm searching for someone.”
+  5. `139.860–140.600` — “A kindred spirit?”
+  6. `143.480–155.100` — “Dragon, alone for as long as I can remember.”
+  7. `207.980–208.540` — “Almost done.”
+  8. `210.500–211.700` — “Hey, sit still.”
+  9. `445.840–446.380` — “I have failed.”
+  10. `457.630–459.210` — “These are dragon lands, Sintel.”
+  11. `460.190–461.510` — “You are closer than you know.”
+
+- Attribution for the reproduced transcript: *Sintel*, © Blender Foundation, CC BY 3.0; required credit `© copyright Blender Foundation | durian.blender.org`; [license and sharing terms](https://durian.blender.org/sharing/). The source download page is [officially listed here](https://durian.blender.org/download/).
+- No transcript, job, or source data was modified by the readback workflow. No transcription worker was dispatched again. The estimated Actions compute since the last observed meter is ~9 rounded Linux minutes (~`$0.054` within the included allowance); no live meter refresh, billable overage, payment, or upgrade occurred.
+- Updated all six requested records with exact job/transcript IDs, segment count/hash, separate-run readback, and attribution. Production remains not ready: no cloud candidate review/render/retrieval, campaign join/submission, Meta authorization, publishing, or payout was performed.

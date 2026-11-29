@@ -7,7 +7,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Completed one authorized Sintel source ingestion and one transcription enqueue in hosted run `46300727691`; the pinned 129,241,752-byte file matched SHA-256 `1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8`.
 - Operations run `46301146048` passed its Turso recovery and private Tigris storage probe, then logged job `5b9f7299-3f2f-46f1-8888-6e61e67f43c6` as `SUCCEEDED` in 1m52s. This was the only worker dispatch; no retry was needed.
 - Updated acceptance/status records with cloud evidence and remaining limitations. No code or test suite changed in this documentation checkpoint; hosted CI `46300343306` had already passed 124 tests, lint, and format on the implementation commit.
-- A distinct transcript SQL readback, rendered clip run, campaign authorization, Meta consent, publication, submission, and payout remain incomplete. No billing change or paid resource was made.
+- Read-only transcript verification now succeeded in two separate hosted jobs; the content hash matched, and source attribution was confirmed. A rendered clip run, campaign authorization, Meta consent, publication, submission, and payout remain incomplete. No billing change or paid resource was made.
 
 ## Cloud acceptance checkpoint — 29 November 2026
 
