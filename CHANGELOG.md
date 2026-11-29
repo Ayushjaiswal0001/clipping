@@ -16,6 +16,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Added a composed synthetic end-to-end test that exercises local ingest, transcription, FFmpeg scene detection/rendering, editorial review, fake object storage, a no-network publishing dry run, submission blocking without a verified post, empty analytics, and an empty revenue ledger.
 - Tightened publishing and submission preparation to reject campaigns without an explicitly recorded Instagram platform allowance.
 - Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
+- Refreshed owner-scoped GitHub billing and execution evidence: Actions shows `$19.52` gross and `$0` billed for November 1–29, with a `$0` budget and usage blocked; the latest scheduled recovery run skipped with no job steps or logs. Included runner allowance remains unavailable from the billing API.
 - Replaced the queue's claim-only CLI with an allowlisted one-job CPU transcription worker, stable enqueue idempotency, safe bounded failure/dead-letter results, and stale recovery that respects active worker locks.
 - Added a manual-only, opt-in transcription worker job to the existing recovery workflow. It defaults off, validates Turso and private R2 secrets, uses locked CPU/storage dependencies and FFmpeg, and keeps publishing and submissions disabled.
 
