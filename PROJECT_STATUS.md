@@ -1,38 +1,37 @@
 # CLIPFORGE — Project Status & Completion Tracker
 
-Last reviewed: 29 November 2026 (Asia/Calcutta)
+Last reviewed: 30 November 2026 (Asia/Calcutta)
 Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [production acceptance](docs/PRODUCTION_ACCEPTANCE.md), and dated media reports.
 
 ## Decision
 
-**Not production ready.** Turso is now **VERIFIED IN CLOUD**: smoke runs `46287889034` and `46288197371` passed independently on `main` at `fca2c7202a4639971a5fe406e0db9db264e639df`, including migrations, remote read/write marker, and cross-run persistence. The token secret metadata updated at `17:01:18Z`, before those successful runs. Tigris remains **BLOCKED**: the only observed storage probe `46282570552` returned 403 at initial `HeadObject`; the four storage secret timestamps remain unchanged from `14:38–14:39Z`. No later scoped-key attachment is evidenced. The worker was not dispatched, and no media cloud run occurred. The bucket remains private with ACLs disabled; publishing and campaign actions remain disabled.
+**Not production ready.** Turso authentication, migrations, transactions, and cross-run persistence remain verified by runs `46287889034` and `46288197371`. Tigris is now **VERIFIED IN CLOUD** by the successful private-object probe in run `46301146048` and the authorized-source upload in run `46300727691`. That ingestion created source `775a9084-7743-43de-bace-55db9e45feb0` (SHA-256 `1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8`) and exactly one queued transcription job `5b9f7299-3f2f-46f1-8888-6e61e67f43c6`. The single hosted worker run `46301146048` reported that exact job `SUCCEEDED` in 1m52s. Transcript persistence is supported by the worker’s successful remote insert/commit code path; a separate post-run SQL readback was not available in this session. No retry/dead-letter failure was induced. Campaign use, Meta authorization, rendering, publishing, campaign submission, and payout remain unverified or unauthorized. Production remains **not ready**.
 
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- GitHub access is restricted to `Ayushjaiswal0001`. The exact remote is `https://github.com/Ayushjaiswal0001/clipping.git`; this checkpoint removed inherited token overrides and verified `gh api user` as `Ayushjaiswal0001`, repository push permission `true`, and local `main` = fetched `origin/main` = `fca2c7202a4639971a5fe406e0db9db264e639df`. No other account was used. No force-push was used.
-- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Owner-scoped metadata confirms all six repository secret names for Turso and Tigris; secret values were not read. Repository variables remain empty. A new opt-in storage preflight in `operations-recovery.yml` uses the existing storage adapter; the transcription worker now requires both DB recovery and storage-preflight success. The worker remains undispatched.
-- Hosted CI `46280613395` passed 120 tests, Ruff lint, and formatting on the earlier repair commit. More recent Turso smoke runs `46287889034` and `46288197371` both passed: actual run logs report a remote durable marker read after write across connections; the first applied migrations 001–006, and the second independently read the durable marker without rerunning migrations. Tigris run `46282570552` remains the only storage result and failed its initial `HeadObject` with 403 before upload. No object has passed upload/download/deletion. Earlier synthetic media and publishing dry-run results remain unchanged. The local 121-test evidence is prior; this documentation-only checkpoint did not rerun it.
-- Owner billing UI previously showed GitHub Free `$0.10 / $12.00` included compute and `$0` billable Actions spend before the two Turso runs; the post-run meter could not be refreshed in this checkpoint. No paid overage, payment method, upgrade, or budget change was performed. The Tigris usage snapshot remains the owner-supplied `$0.00` view from before the 403 probe; that probe made no object mutation. Branch-protection inspection remains unavailable (HTTP 403).
+- GitHub access is restricted to `Ayushjaiswal0001`. The exact remote is `https://github.com/Ayushjaiswal0001/clipping.git`; after discovering another saved CLI identity, the active account was explicitly switched to and verified as `Ayushjaiswal0001` before workflow/run operations and any push. No repository mutation was made with the other identity. This checkpoint's local `main` and `origin/main` were both `644ce647773aa81d3c13326c233880b34bac13c0`; no force-push was used.
+- Nine workflows are present. CI run `46300343306` on `644ce64` passed 124 tests, lint, and format. The manual source/enqueue run `46300727691` succeeded after verifying the pinned source size/hash, remote Tigris upload, Turso source write, and one idempotent `QUEUED (0/5)` job. Operations run `46301146048` passed storage probe, DB recovery/migrations, and the one transcription job. Secret values were never read or logged by this agent; GitHub masked workflow environment values. Publishing, submission, and production flags remained false.
+- The last directly observed GitHub Free meter was `$0.16 / $12.00` included Actions compute with `$0` billable usage, before CI `46300343306`, ingestion `46300727691`, and operations `46301146048`. Rounded Linux runner time for those later jobs is estimated at about 7 minutes (~`$0.042` at the previously verified rate); this implies roughly `$11.80` remaining but is an estimate, not a refreshed meter. No payment, overage, upgrade, or billing change occurred. The prior Tigris usage screen showed `$0.00`; no paid resource was provisioned.
 - The latest scheduled Operations run (`46237424369`) was skipped with zero job steps and no logs. Implementation commits use GitHub's `[skip ci]` marker; scheduled workflows remain guarded because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
 
 ## Verification completed locally
 
 - 109 unit and integration tests passed, including the composed synthetic pipeline, idempotent transcription enqueue/worker execution, transient retry/dead-letter handling, secret-safe error recording, and recovery that respects active worker locks.
 - Ruff lint and format checks, `uv lock --check`, Python compileall, and `git diff --check` passed after the latest implementation changes.
-- After this repair, the full local suite passes 120 tests, including safe rejection of whitespace, non-ASCII, Bearer-prefixed and quoted tokens and explicit `HeadObject` diagnostics. Ruff lint/format, `uv lock --check`, compileall and `git diff --check` also pass. Hosted CI `46278006674` passed 117 before this focused repair. Live Turso and Tigris operations remain unverified.
+- At the earlier token/storage repair checkpoint, the local suite passed 120 tests, including safe token validation and `HeadObject` diagnostics; later local evidence reached 121 tests. Subsequent remote Turso/Tigris and single-worker acceptance is recorded above.
 - Same-day acceleration checkpoint reran `uv lock --check`, Ruff lint, Ruff format, and locked all-groups/all-extras dependency audits; OSV and PyPI reported no known vulnerabilities. The test suite was not repeated because no code changed.
 - Fresh `pip-audit` 2.10.1 checks against OSV and PyPI reported no known vulnerabilities for the all-extras/all-groups locked environment; no dependency changed.
 - High-confidence credential-pattern scan was clean.
 - Local CLI config check, doctor, database health, and publishing dry-run passed. The publishing dry-run sent no Meta request.
 - Cloud credentials were checked without printing values: Turso URL/token, all `CLIPFORGE_S3_*` connection settings, and the CLI's `CLIPFORGE_META_APP_ID`, `CLIPFORGE_META_APP_SECRET`, `CLIPFORGE_META_REDIRECT_URI`, and `CLIPFORGE_TOKEN_ENCRYPTION_KEY` are absent. Turso, Wrangler, and AWS CLIs/config sessions were unavailable.
-- Latest local verification after Meta request-token hardening: all 121 tests passed in 44.101 seconds; Ruff lint, Ruff format, `uv lock --check`, Python compileall, and `git diff --check` passed. Regular Meta Graph requests now use Authorization bearer headers; test transports remain mocked. No cloud workflow was rerun because Turso secret metadata had not changed since the failed run and the Actions usage meter was not refreshed.
+- Latest recorded local verification after Meta request-token hardening: 121 tests passed in 44.101 seconds; Ruff lint, Ruff format, `uv lock --check`, Python compileall, and `git diff --check` passed. Hosted CI later passed 124 tests on the authorized-source workflow commit. Meta transport tests remain mocked; no official Meta authorization occurred.
 
 ## Milestones
 
 ### M0–M1: foundation — VERIFIED LOCALLY
 
-Typed configuration, SQLite, Turso driver integration, migrations, CLI health, redaction, disabled-by-default automation, and CI foundation are implemented. Remote Turso authentication, migrations, read/write transaction, and persistence across two hosted smoke runs are verified in cloud; this does not verify the separate storage or worker paths.
+Typed configuration, SQLite, Turso driver integration, migrations, CLI health, redaction, disabled-by-default automation, and CI foundation are implemented. Remote Turso authentication, migrations, read/write transaction, and persistence across two hosted smoke runs are verified in cloud; separate Tigris and worker evidence is recorded below.
 
 ### M2: campaign intelligence — VERIFIED LOCALLY
 
@@ -41,13 +40,13 @@ Typed configuration, SQLite, Turso driver integration, migrations, CLI health, r
 - Current Creator Terms confirm general fee mechanics, and the public detail page exposes one campaign's advertised rate and cap. Its hidden requirements, owner eligibility, qualifying views, payout, remaining budget durability, and payout reliability remain unverified. All campaigns stay `UNRANKED`.
 - No campaign was joined and no content was submitted.
 
-### M3: source ingestion — VERIFIED LOCALLY
+### M3: source ingestion — VERIFIED LOCALLY; ONE SOURCE VERIFIED IN CLOUD
 
-Hashing, metadata, rights records, deduplication, quotas, and local recovery are tested. The 20.05-second USGS excerpt remains `PENDING`. A separate full Sintel source was authorized for commercial copyright reuse under Blender Foundation's CC BY 3.0 terms with attribution; its local source hash and provenance are recorded in [the 29 November media report](docs/real-media-verification-2026-11-29.md). No live cloud ingestion was possible.
+Hashing, metadata, rights records, deduplication, quotas, and local recovery are tested. The 20.05-second USGS excerpt remains `PENDING`. The separately authorized Sintel source was uploaded to private cloud storage and recorded in Turso by run `46300727691`; source copyright is covered by Blender Foundation CC BY 3.0 with required attribution/exclusions, not campaign-specific clearance. Its local source hash and provenance are recorded in [the 29 November media report](docs/real-media-verification-2026-11-29.md).
 
-### M4: AI clipping — VERIFIED LOCALLY
+### M4: AI clipping — VERIFIED LOCALLY; ONE TRANSCRIPTION VERIFIED IN CLOUD
 
-CPU faster-whisper small INT8 produced 9 English segments and 42 word timings from the USGS excerpt. On Sintel it produced 11 English segments and 60 word timestamps; scene detection found 90 intervals and silence detection found 130 intervals totaling 193.101 seconds. Default 15–60-second candidate generation yielded none, while the 2–15-second QA window yielded five heuristic `READY` candidates. Three outputs were retained after rendering, integrity, subtitle, crop, audio and synchronization checks. The static center crop is visually mixed on this widescreen source and does not provide automatic editorial approval.
+CPU faster-whisper small INT8 produced 9 English segments and 42 word timings from the USGS excerpt. On local Sintel it produced 11 English segments and 60 word timestamps; scene detection found 90 intervals and silence detection found 130 intervals totaling 193.101 seconds. Default 15–60-second candidate generation yielded none, while the 2–15-second QA window yielded five heuristic `READY` candidates. Three outputs were retained after rendering, integrity, subtitle, crop, audio and synchronization checks. The hosted single-job run also completed a transcription for the cloud-ingested Sintel source, but its transcript row was not independently queried afterward. No cloud candidate review or render was run. The static center crop is visually mixed on this widescreen source and does not provide automatic editorial approval.
 
 ### M5: rendering — VERIFIED LOCALLY
 
@@ -57,25 +56,23 @@ The selected USGS 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2
 
 Meta app/account authorization is absent. Publishing remains disabled. Campaign submissions remain manual; no join, post, or submission was performed.
 
-### M8: operations — VERIFIED LOCALLY
+### M8: operations — VERIFIED LOCALLY AND ONE JOB VERIFIED IN CLOUD
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Direct transcription retains its 24-hour lock; queued-worker transcription uses an 8-hour lease, two hours beyond the hosted job's six-hour timeout. The database gate is now verified in cloud, but the worker remains undispatched until the separate Tigris storage probe succeeds. Cloud retries, heartbeat, stale-lease recovery, and durable job state remain unverified.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The queued worker uses an 8-hour source-lock lease against a 6-hour hosted timeout; the direct transcription default remains 24 hours. Run `46301146048` completed the single source job as `SUCCEEDED` after both DB recovery and Tigris preflight passed. It completed on its first attempt; no retry or dead-letter behavior was exercised in cloud. Stale-job recovery executed in the same run but had no induced stale job to recover. The worker commits a transcript row before the job success transition; its row status is `COMPLETE` when segments exist and `PARTIAL` otherwise. No independent post-run transcript query was obtained to read status/counts.
 
 ### M9: GitHub synchronization and CI — VERIFIED IN CLOUD
 
-The latest verified local and remote `main` before this documentation update was `fca2c7202a4639971a5fe406e0db9db264e639df`; the two successful Turso smoke runs used that commit. Owner identity and repository push permission were verified in this checkpoint. Storage acceptance is still gated on least-privilege Tigris key configuration.
+The latest verified local and remote `main` before this documentation update was `644ce647773aa81d3c13326c233880b34bac13c0`. Hosted CI `46300343306`, Sintel ingestion `46300727691`, and worker acceptance `46301146048` all used it. GitHub workflow and documentation operations were restricted to `Ayushjaiswal0001`; the documentation commit was pushed by fast-forward and its final remote hash was verified.
 
 ### M10: production acceptance — BLOCKED
 
-Remote Turso persistence is verified. Real Tigris object upload/download, hosted transcription and recovery, and a real-media cloud run remain open; campaign eligibility/payout evidence, campaign-specific use approval, and Meta authorization also remain open. Sintel source copyright is authorized with attribution; the clip outputs are not cleared for any campaign.
+Remote Turso and Tigris operations and one authorized-source cloud transcription are verified. This was a transcription-only run: no candidate review, rendering, or clip retrieval was performed. Retry/dead-letter behavior and independent transcript-row readback remain unverified. Campaign-specific media approval, creator eligibility/payout evidence, and Meta authorization remain open. Sintel copyright reuse remains subject to attribution and source exclusions; this does not clear campaign use. No post, submission, campaign join, or payment occurred.
 
 ## External blockers
 
-1. Tigris: replace the broad all-bucket key configured in the existing Actions secrets with a dedicated `no_default_allow` key and the exact bucket policy in [next actions](docs/NEXT_ACTION.md), then verify attachment and run the private-object probe. GitHub confirms the four S3 secret names exist but their metadata timestamps predate the prior 403 probe.
-2. After Tigris passes, dispatch the hosted worker only through the gated recovery workflow. Then process the authorized Sintel source through the complete cloud pipeline and verify the remote object and database records.
-3. GitHub Actions usage: the previous pre-run view showed `$0.10 / $12.00` included compute and `$0` billable spend; no fresh post-run meter is available. Do not authorize billable overage.
-4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.
-5. Meta app credentials and owner-initiated account authorization.
-6. Any approved notification destination, if external alerts are required.
+1. Get an independent read-only Turso confirmation of job `5b9f7299-3f2f-46f1-8888-6e61e67f43c6` and its transcript row if an authenticated SQL session is available; do not rerun the worker.
+2. Before any further hosted run, refresh the included Actions meter; the ~$11.80 remaining figure is estimated, not live. No billable overage is allowed.
+3. Owner-controlled Meta app setup and consent, campaign-specific source clearance, and account eligibility/payout requirements remain open. Do not join campaigns or submit/publish.
+4. Any campaign revenue remains unverified until genuine platform evidence and payout records exist.
 
 See [next owner actions](docs/NEXT_ACTION.md).
