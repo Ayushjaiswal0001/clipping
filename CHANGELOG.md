@@ -32,6 +32,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 ### Verification
 
 - Full local suite passed 120 tests after the Turso/Tigris authentication diagnostic and endpoint-preflight changes. Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. No live database or object-storage operation succeeded in this checkpoint.
+- GitHub Actions CI `46280613395` on commit `7f0e9a69ef1b13c18d837741ec352274a179deb1` passed 120 tests, Ruff lint, and formatting; logs showed `Ran 120 tests in 10.939s`, `All checks passed!`, and `68 files already formatted`.
 
 - 109 tests passed, including queue execution, idempotency, bounded error handling and active-lock recovery. The FFmpeg-backed worker CLI test also passed with a deterministic transcription model. Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. Fresh `pip-audit` 2.10.1 checks of the locked all-extras/all-groups environment found no known vulnerabilities against OSV or PyPI; no dependency changed.
 - Seven workflow safety tests passed, including default-off manual worker gating, secret names, disabled publishing/submissions, pinned actions and read-only permissions. All eight workflow YAML files parsed. The owner later added the six Turso/Tigris secret names; smoke run `46274905167` failed before DB access due to a masked invalid HTTP-header value, so the hosted worker remains undispatched. Safe CI, media smoke, and publishing dry-run workflows passed under included compute.
