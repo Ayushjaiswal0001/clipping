@@ -24,6 +24,13 @@ class _MissingObject(Exception):
         }
 
 
+class _AccessDenied(Exception):
+    response = {
+        "ResponseMetadata": {"HTTPStatusCode": 403},
+        "Error": {"Code": "AccessDenied"},
+    }
+
+
 class FakeS3Client:
     def __init__(self):
         self.objects = {}
@@ -90,6 +97,21 @@ class StorageTests(unittest.TestCase):
         self.assertIn("upload, integrity, download, delete", output.getvalue())
         self.assertEqual(client.objects, {})
         self.assertEqual(len(client.upload_args), 1)
+
+    def test_s3_storage_probe_reports_safe_provider_diagnostics(self):
+        class DeniedClient(FakeS3Client):
+            def head_object(self, *, Bucket, Key):
+                raise _AccessDenied("secret-value-must-not-be-logged")
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = _storage_probe(_r2(DeniedClient()))
+
+        self.assertEqual(result, 1)
+        self.assertIn("upload and metadata verification", output.getvalue())
+        self.assertIn("provider_status=403", output.getvalue())
+        self.assertIn("provider_code=AccessDenied", output.getvalue())
+        self.assertNotIn("secret-value-must-not-be-logged", output.getvalue())
 
     def test_local_storage_upload_metadata_and_recovery(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

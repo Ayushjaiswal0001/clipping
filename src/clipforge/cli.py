@@ -572,6 +572,7 @@ def _storage_probe(media_storage) -> int:
     key = f"probes/{probe_id}.bin"
     marker_name = "clipforge-probe-id"
     payload = b"ClipForge private object storage probe v1\n" + probe_id.encode("ascii")
+    stage = "upload and metadata verification"
     with tempfile.TemporaryDirectory(prefix="clipforge-storage-probe-") as directory:
         root = Path(directory)
         source = root / "probe.bin"
@@ -586,6 +587,7 @@ def _storage_probe(media_storage) -> int:
             )
             if stored.size_bytes != len(payload) or stored.metadata.get(marker_name) != probe_id:
                 raise StorageError("Uploaded object metadata did not match the probe")
+            stage = "download and integrity verification"
             downloaded = media_storage.download_file(
                 key,
                 destination,
@@ -594,6 +596,7 @@ def _storage_probe(media_storage) -> int:
             )
             if downloaded.sha256 != stored.sha256 or destination.read_bytes() != payload:
                 raise StorageError("Downloaded probe did not match the uploaded bytes")
+            stage = "delete and absence verification"
             media_storage.delete(key)
             if media_storage.head(key) is not None:
                 raise StorageError("Deleted probe object remained visible")
@@ -604,7 +607,16 @@ def _storage_probe(media_storage) -> int:
                     media_storage.delete(key)
             except Exception:
                 pass
-            print(f"Live object storage probe failed ({type(exc).__name__})")
+            detail = str(exc) if isinstance(exc, StorageError) else type(exc).__name__
+            response = getattr(getattr(exc, "__cause__", None), "response", None)
+            if isinstance(response, dict):
+                status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+                provider_code = response.get("Error", {}).get("Code")
+                if isinstance(status, int):
+                    detail += f"; provider_status={status}"
+                if isinstance(provider_code, str) and len(provider_code) <= 64:
+                    detail += f"; provider_code={provider_code}"
+            print(f"Live object storage probe failed during {stage}: {detail}")
             return 1
 
     print(
