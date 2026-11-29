@@ -8,10 +8,12 @@ import subprocess
 import tempfile
 import uuid
 from dataclasses import asdict, dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from clipforge.db import Database
+from clipforge.operations import acquire_job_lock, release_job_lock
 from clipforge.sources import get_source
 from clipforge.storage import MediaStorage
 
@@ -91,6 +93,40 @@ def transcribe_source(
     storage: MediaStorage | None = None,
     storage_root: Path | None = None,
 ) -> TranscriptionResult:
+    if not model_name.strip():
+        raise ValueError("model_name is required")
+    owner_id = str(uuid.uuid4())
+    lock_key = f"transcribe:{source_id}:{model_name}"
+    if not acquire_job_lock(
+        database, lock_key=lock_key, owner_id=owner_id, lease=timedelta(hours=24)
+    ):
+        raise TranscriptionError("Transcription is already in progress for this source and model")
+    try:
+        return _transcribe_source_unlocked(
+            database,
+            source_id,
+            model_name=model_name,
+            model_cache=model_cache,
+            cpu_threads=cpu_threads,
+            model_factory=model_factory,
+            storage=storage,
+            storage_root=storage_root,
+        )
+    finally:
+        release_job_lock(database, lock_key=lock_key, owner_id=owner_id)
+
+
+def _transcribe_source_unlocked(
+    database: Database,
+    source_id: str,
+    *,
+    model_name: str = "small",
+    model_cache: Path | None = None,
+    cpu_threads: int = 4,
+    model_factory: Any | None = None,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
+) -> TranscriptionResult:
     """Transcribe a local ingested video; all inference runs on CPU in INT8 mode."""
     source = get_source(
         database,
@@ -104,6 +140,19 @@ def transcribe_source(
         raise TranscriptionError("Stored source file is missing")
     if cpu_threads < 1 or cpu_threads > 64:
         raise ValueError("cpu_threads must be between 1 and 64")
+    stored_model_name = f"faster-whisper:{model_name}:cpu-int8"
+    connection = database.connect()
+    try:
+        cached = connection.execute(
+            "SELECT id, source_id, model_name, language, status, segments_json "
+            "FROM transcripts WHERE source_id = ? AND model_name = ?",
+            (source_id, stored_model_name),
+        ).fetchone()
+    finally:
+        connection.close()
+    if cached is not None and cached[4] == "COMPLETE":
+        segments = tuple(_parse_segment(item) for item in json.loads(cached[5]))
+        return TranscriptionResult(cached[0], cached[1], cached[2], cached[3], cached[4], segments)
     if model_factory is None:
         try:
             from faster_whisper import WhisperModel
@@ -149,7 +198,7 @@ def transcribe_source(
                 transcript_id,
                 source_id,
                 language,
-                f"faster-whisper:{model_name}:cpu-int8",
+                stored_model_name,
                 status,
                 json.dumps([_segment_payload(segment) for segment in segments]),
             ),
@@ -157,7 +206,7 @@ def transcribe_source(
         connection.commit()
         stored_id = connection.execute(
             "SELECT id FROM transcripts WHERE source_id = ? AND model_name = ?",
-            (source_id, f"faster-whisper:{model_name}:cpu-int8"),
+            (source_id, stored_model_name),
         ).fetchone()[0]
     except Exception:
         connection.rollback()
@@ -167,7 +216,7 @@ def transcribe_source(
     return TranscriptionResult(
         stored_id,
         source_id,
-        f"faster-whisper:{model_name}:cpu-int8",
+        stored_model_name,
         language,
         status,
         segments,

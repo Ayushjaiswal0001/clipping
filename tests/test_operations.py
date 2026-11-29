@@ -1,8 +1,10 @@
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 
 from clipforge.config import Settings
 from clipforge.db import Database
@@ -79,6 +81,43 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(source_quota["used"], 1.5)
         self.assertEqual(source_quota["remaining"], 0.5)
 
+    def test_concurrent_quota_consumers_cannot_oversubscribe(self):
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "UPDATE usage_quotas SET limit_value = 1 "
+                "WHERE quota_key = 'source_duration_seconds'"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        barrier = Barrier(2)
+
+        def consume(index):
+            barrier.wait()
+            try:
+                return record_usage(
+                    self.database,
+                    quota_key="source_duration_seconds",
+                    quantity=0.75,
+                    unit="seconds",
+                    idempotency_key=f"parallel-source-{index}",
+                    evidence="parallel quota regression",
+                    now=self.now,
+                )
+            except QuotaExceeded:
+                return "quota-exceeded"
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(consume, (1, 2)))
+        self.assertEqual(sum(result != "quota-exceeded" for result in results), 1)
+        usage = next(
+            row
+            for row in quota_usage_report(self.database, now=self.now)
+            if row["quota_key"] == "source_duration_seconds"
+        )
+        self.assertEqual(usage["used"], 0.75)
+
     def test_job_claim_retry_backoff_and_dead_letter(self):
         queued = enqueue_job(
             self.database,
@@ -111,6 +150,40 @@ class OperationsTests(unittest.TestCase):
             "DEAD_LETTER",
         )
         self.assertIsNone(claim_next_job(self.database, now=self.now + timedelta(hours=2)))
+
+    def test_concurrent_claimers_respect_global_running_job_limit(self):
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "UPDATE usage_quotas SET limit_value = 1 WHERE quota_key = 'concurrent_jobs'"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        for index in (1, 2):
+            enqueue_job(
+                self.database,
+                job_type="transcribe",
+                entity_id=f"source-{index}",
+                idempotency_key=f"parallel-transcribe-{index}",
+            )
+        barrier = Barrier(2)
+
+        def claim(_index):
+            barrier.wait()
+            return claim_next_job(self.database, now=self.now)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            claims = list(executor.map(claim, (1, 2)))
+        self.assertEqual(sum(item is not None for item in claims), 1)
+        connection = self.database.connect()
+        try:
+            running = connection.execute(
+                "SELECT COUNT(*) FROM jobs WHERE status = 'RUNNING'"
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(running, 1)
 
     def test_stale_job_recovery_and_job_lock_leases(self):
         job = enqueue_job(
@@ -157,6 +230,22 @@ class OperationsTests(unittest.TestCase):
         self.assertTrue(
             release_job_lock(self.database, lock_key="campaign-discovery", owner_id="runner-2")
         )
+
+    def test_invalid_job_lock_and_recovery_limits_are_rejected(self):
+        with self.assertRaises(ValueError):
+            acquire_job_lock(self.database, lock_key=" ", owner_id="runner", now=self.now)
+        with self.assertRaises(ValueError):
+            acquire_job_lock(
+                self.database,
+                lock_key="lock",
+                owner_id="runner",
+                now=self.now,
+                lease=timedelta(0),
+            )
+        with self.assertRaises(ValueError):
+            recover_stale_jobs(self.database, now=self.now, stale_after=timedelta(0))
+        with self.assertRaises(ValueError):
+            fail_job(self.database, "missing", error_code="X", base_backoff_seconds=-1)
 
     def test_successful_job_cannot_be_claimed_again(self):
         queued = enqueue_job(

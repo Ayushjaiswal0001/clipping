@@ -360,6 +360,15 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(
             load_transcript(self.database, source.source_id).transcript_id, result.transcript_id
         )
+        cached = transcribe_source(
+            self.database,
+            source.source_id,
+            model_name="tiny",
+            model_factory=lambda *args, **kwargs: self.fail(
+                "cached transcript should avoid model initialization"
+            ),
+        )
+        self.assertEqual(cached.transcript_id, result.transcript_id)
         connection = self.database.connect()
         try:
             count = connection.execute(
@@ -390,6 +399,10 @@ class MediaPipelineTests(unittest.TestCase):
         intervals = detect_scenes(self.database, source.source_id, threshold=0.5)
         self.assertEqual(intervals[0][0], 0.0)
         self.assertAlmostEqual(intervals[-1][1], source.duration_seconds, delta=0.1)
+        with patch("clipforge.intelligence.subprocess.run", side_effect=AssertionError):
+            self.assertEqual(
+                detect_scenes(self.database, source.source_id, threshold=0.5), intervals
+            )
         self.assertIsInstance(detect_silences(source.storage_path), list)
         words = [
             SimpleNamespace(
@@ -531,7 +544,7 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(rendered.validation.audio_codec, "aac")
         self.assertTrue(rendered.thumbnail_path.is_file())
         self.assertTrue(rendered.publishing_ready)
-        self.assertIn("renders/candidate-1.mp4", remote_storage.objects)
+        self.assertIn(f"renders/candidate-1/{rendered.sha256}.mp4", remote_storage.objects)
         rendered.output_path.unlink()
         recovered = render_candidate(
             self.database,
@@ -583,6 +596,21 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(rendered.asset_id, again.asset_id)
         self.assertTrue(
             validate_render(recovered.output_path, expected_width=270, expected_height=480).valid
+        )
+
+        recovered.output_path.write_bytes(b"damaged cached render")
+        repaired = render_candidate(
+            self.database,
+            "candidate-1",
+            output_root=self.root / "renders",
+            width=270,
+            height=480,
+            minimum_duration_seconds=2,
+            storage_root=self.storage,
+        )
+        self.assertTrue(repaired.validation.valid)
+        self.assertEqual(
+            hashlib.sha256(repaired.output_path.read_bytes()).hexdigest(), repaired.sha256
         )
 
     def test_render_requires_candidate_quality_gate(self):

@@ -10,11 +10,11 @@ import shutil
 import subprocess
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 
 from clipforge.db import Database
-from clipforge.operations import check_quota, record_usage
+from clipforge.operations import acquire_job_lock, check_quota, record_usage, release_job_lock
 from clipforge.sources import get_source
 from clipforge.storage import LocalFilesystemStorage, MediaStorage, StorageError
 from clipforge.transcription import TranscriptSegment, load_transcript
@@ -67,6 +67,44 @@ def render_candidate(
     storage: MediaStorage | None = None,
     storage_root: Path | None = None,
 ) -> RenderedAsset:
+    owner_id = str(uuid.uuid4())
+    lock_key = f"render-candidate:{candidate_id}"
+    if not acquire_job_lock(
+        database, lock_key=lock_key, owner_id=owner_id, lease=timedelta(hours=2)
+    ):
+        raise RenderError("Candidate is already being rendered")
+    try:
+        return _render_candidate_unlocked(
+            database,
+            candidate_id,
+            output_root=output_root,
+            width=width,
+            height=height,
+            fps=fps,
+            maximum_duration_seconds=maximum_duration_seconds,
+            minimum_duration_seconds=minimum_duration_seconds,
+            crf=crf,
+            storage=storage,
+            storage_root=storage_root,
+        )
+    finally:
+        release_job_lock(database, lock_key=lock_key, owner_id=owner_id)
+
+
+def _render_candidate_unlocked(
+    database: Database,
+    candidate_id: str,
+    *,
+    output_root: Path,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    maximum_duration_seconds: float = 60,
+    minimum_duration_seconds: float = 0,
+    crf: int = 22,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
+) -> RenderedAsset:
     """Render one reviewed candidate; no publishing or network request is made."""
     if width <= 0 or height <= 0 or fps <= 0:
         raise ValueError("Output width, height and frame rate must be positive")
@@ -98,14 +136,25 @@ def render_candidate(
                 "FROM rendered_assets WHERE render_job_id = ?",
                 (prior[0],),
             ).fetchone()
-            output_path = Path(prior[1]).expanduser()
+            output_path = (
+                Path(prior[1]).expanduser()
+                if prior[1]
+                else Path(output_root).expanduser() / f"{candidate_id}.mp4"
+            )
             if not output_path.is_absolute():
                 base_root = storage_root or Path(output_root).expanduser().parent
                 output_path = Path(base_root) / output_path
-            if existing and not output_path.is_file() and storage is not None and existing[11]:
+            intact = (
+                existing is not None
+                and output_path.is_file()
+                and output_path.stat().st_size == int(existing[2])
+                and _sha256(output_path) == existing[1]
+            )
+            if existing and not intact and storage is not None and existing[11]:
                 if storage.backend != existing[10]:
                     raise RenderError("Configured storage backend does not match this render")
                 try:
+                    output_path.unlink(missing_ok=True)
                     storage.download_file(
                         existing[11],
                         output_path,
@@ -114,7 +163,13 @@ def render_candidate(
                     )
                 except StorageError as exc:
                     logger.warning("Stored render could not be recovered: %s", type(exc).__name__)
-            if existing and output_path.is_file():
+            intact = (
+                existing is not None
+                and output_path.is_file()
+                and output_path.stat().st_size == int(existing[2])
+                and _sha256(output_path) == existing[1]
+            )
+            if existing and intact:
                 thumbnail = output_path.with_suffix(".jpg")
                 validation = validate_render(
                     output_path,
@@ -123,22 +178,23 @@ def render_candidate(
                     expected_fps=fps,
                     maximum_duration=maximum_duration_seconds,
                 )
-                return RenderedAsset(
-                    existing[0],
-                    prior[0],
-                    candidate_id,
-                    output_path,
-                    thumbnail,
-                    existing[1],
-                    existing[2],
-                    validation,
-                    get_source(
-                        database,
-                        row[1],
-                        storage=storage,
-                        storage_root=storage_root,
-                    ).publishing_ready,
-                )
+                if validation.valid:
+                    return RenderedAsset(
+                        existing[0],
+                        prior[0],
+                        candidate_id,
+                        output_path,
+                        thumbnail,
+                        existing[1],
+                        existing[2],
+                        validation,
+                        get_source(
+                            database,
+                            row[1],
+                            storage=storage,
+                            storage_root=storage_root,
+                        ).publishing_ready,
+                    )
             job_id = prior[0]
             connection.execute(
                 "UPDATE render_jobs SET status = 'RUNNING', error_code = NULL, "
@@ -278,7 +334,7 @@ def render_candidate(
             ),
             encoding="utf-8",
         )
-        storage_key = f"renders/{candidate_id}.mp4" if storage is not None else None
+        storage_key = f"renders/{candidate_id}/{digest}.mp4" if storage is not None else None
         storage_backend = storage.backend if storage is not None else "local"
         storage_path = str(output_path)
         if storage is not None and storage_key is not None:
@@ -586,7 +642,15 @@ def _store_rendered_asset(
             "INSERT INTO rendered_assets (id, render_job_id, storage_path, sha256, "
             "file_size_bytes, width, height, duration_seconds, video_codec, audio_codec, "
             "frame_rate, subtitle_burned_in, validated_at, storage_backend, storage_key) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?) "
+            "ON CONFLICT(render_job_id) DO UPDATE SET id = excluded.id, "
+            "storage_path = excluded.storage_path, sha256 = excluded.sha256, "
+            "file_size_bytes = excluded.file_size_bytes, width = excluded.width, "
+            "height = excluded.height, duration_seconds = excluded.duration_seconds, "
+            "video_codec = excluded.video_codec, audio_codec = excluded.audio_codec, "
+            "frame_rate = excluded.frame_rate, subtitle_burned_in = 1, "
+            "validated_at = excluded.validated_at, storage_backend = excluded.storage_backend, "
+            "storage_key = excluded.storage_key",
             (
                 str(uuid.uuid4()),
                 job_id,

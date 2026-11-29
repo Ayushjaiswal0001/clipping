@@ -62,31 +62,9 @@ def check_quota(
     current = _aware_utc(now or datetime.now(UTC))
     connection = database.connect()
     try:
-        quota = connection.execute(
-            "SELECT limit_value, period FROM usage_quotas WHERE quota_key = ?",
-            (quota_key,),
-        ).fetchone()
-        if quota is None:
-            raise QuotaExceeded(f"Quota {quota_key} is not configured")
-        limit_value = float(quota[0])
-        period = quota[1]
-        start = _period_start(period, current)
-        used = float(
-            connection.execute(
-                "SELECT COALESCE(SUM(quantity), 0) FROM usage_events "
-                "WHERE event_type = ? AND occurred_at >= ?",
-                (quota_key, start.isoformat(timespec="seconds")),
-            ).fetchone()[0]
-        )
+        return _check_quota_in_connection(connection, quota_key, requested, current)
     finally:
         connection.close()
-    status = QuotaUsage(quota_key, used, requested, limit_value, period)
-    if used + requested > limit_value:
-        raise QuotaExceeded(
-            f"Quota exceeded for {quota_key}: {used:g} used + {requested:g} requested "
-            f"is above {limit_value:g} per {period.lower()} period"
-        )
-    return status
 
 
 def record_usage(
@@ -105,14 +83,20 @@ def record_usage(
         raise ValueError("Usage quantity must be finite and nonnegative")
     if not unit.strip() or not idempotency_key.strip() or not evidence.strip():
         raise ValueError("Usage unit, idempotency key and evidence are required")
-    existing = _find_usage(database, idempotency_key)
-    if existing:
-        return existing
-    check_quota(database, quota_key, quantity, now=now)
     current = _aware_utc(now or datetime.now(UTC))
     event_id = str(uuid.uuid4())
     connection = database.connect()
     try:
+        # Serialize the quota read and event write so concurrent workers cannot
+        # both consume the same remaining capacity.
+        connection.execute("BEGIN IMMEDIATE")
+        existing = connection.execute(
+            "SELECT id FROM usage_events WHERE idempotency_key = ?", (idempotency_key,)
+        ).fetchone()
+        if existing:
+            connection.commit()
+            return existing[0]
+        _check_quota_in_connection(connection, quota_key, quantity, current)
         connection.execute(
             "INSERT INTO usage_events (id, event_type, quantity, unit, entity_id, "
             "occurred_at, evidence, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -131,9 +115,6 @@ def record_usage(
         return event_id
     except Exception:
         connection.rollback()
-        existing = _find_usage(database, idempotency_key)
-        if existing:
-            return existing
         raise
     finally:
         connection.close()
@@ -178,7 +159,7 @@ def claim_next_job(database: Database, *, now: datetime | None = None) -> QueueJ
     stamp = current.isoformat(timespec="seconds")
     connection = database.connect()
     try:
-        connection.execute("BEGIN")
+        connection.execute("BEGIN IMMEDIATE")
         running = connection.execute(
             "SELECT COUNT(*) FROM jobs WHERE status = 'RUNNING'"
         ).fetchone()[0]
@@ -247,9 +228,12 @@ def fail_job(
     now: datetime | None = None,
     base_backoff_seconds: int = 30,
 ) -> str:
+    if base_backoff_seconds < 0:
+        raise ValueError("base_backoff_seconds must be nonnegative")
     current = _aware_utc(now or datetime.now(UTC))
     connection = database.connect()
     try:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT attempts, max_attempts, status FROM jobs WHERE id = ?", (job_id,)
         ).fetchone()
@@ -263,11 +247,13 @@ def fail_job(
             status = "RETRY_WAIT"
             delay = min(base_backoff_seconds * (2 ** (attempts - 1)), 3600)
             next_attempt = (current + timedelta(seconds=delay)).isoformat(timespec="seconds")
-        connection.execute(
+        cursor = connection.execute(
             "UPDATE jobs SET status = ?, last_error = ?, next_attempt_at = ?, "
-            "completed_at = NULL WHERE id = ?",
-            (status, error_code[:100], next_attempt, job_id),
+            "completed_at = NULL WHERE id = ? AND status = 'RUNNING' AND attempts = ?",
+            (status, error_code[:100], next_attempt, job_id, attempts),
         )
+        if cursor.rowcount != 1:
+            raise ValueError("Job state changed before failure could be recorded")
         connection.commit()
         return status
     except Exception:
@@ -283,14 +269,16 @@ def recover_stale_jobs(
     now: datetime | None = None,
     stale_after: timedelta = timedelta(minutes=30),
 ) -> dict[str, int]:
+    if stale_after <= timedelta(0):
+        raise ValueError("stale_after must be positive")
     current = _aware_utc(now or datetime.now(UTC))
     stale_before = (current - stale_after).isoformat(timespec="seconds")
     stamp = current.isoformat(timespec="seconds")
     connection = database.connect()
     try:
-        connection.execute("BEGIN")
+        connection.execute("BEGIN IMMEDIATE")
         rows = connection.execute(
-            "SELECT id, attempts, max_attempts FROM jobs "
+            "SELECT id, attempts, max_attempts, started_at FROM jobs "
             "WHERE status = 'RUNNING' AND started_at < ?",
             (stale_before,),
         ).fetchall()
@@ -298,21 +286,22 @@ def recover_stale_jobs(
         dead = 0
         for row in rows:
             if int(row[1]) >= int(row[2]):
-                connection.execute(
+                cursor = connection.execute(
                     "UPDATE jobs SET status = 'DEAD_LETTER', last_error = 'STALE_JOB_MAX_ATTEMPTS' "
-                    "WHERE id = ?",
-                    (row[0],),
+                    "WHERE id = ? AND status = 'RUNNING' AND started_at = ?",
+                    (row[0], row[3]),
                 )
-                dead += 1
+                dead += cursor.rowcount
             else:
                 delay = min(30 * (2 ** max(0, int(row[1]) - 1)), 3600)
                 due = (current + timedelta(seconds=delay)).isoformat(timespec="seconds")
-                connection.execute(
+                cursor = connection.execute(
                     "UPDATE jobs SET status = 'RETRY_WAIT', next_attempt_at = ?, "
-                    "last_error = 'STALE_JOB_RECOVERED' WHERE id = ?",
-                    (due, row[0]),
+                    "last_error = 'STALE_JOB_RECOVERED' WHERE id = ? "
+                    "AND status = 'RUNNING' AND started_at = ?",
+                    (due, row[0], row[3]),
                 )
-                recovered += 1
+                recovered += cursor.rowcount
         connection.execute("DELETE FROM job_locks WHERE expires_at <= ?", (stamp,))
         connection.commit()
         return {"retried": recovered, "dead_letter": dead}
@@ -331,10 +320,14 @@ def acquire_job_lock(
     now: datetime | None = None,
     lease: timedelta = timedelta(minutes=10),
 ) -> bool:
+    if not lock_key.strip() or not owner_id.strip():
+        raise ValueError("lock_key and owner_id are required")
+    if lease <= timedelta(0):
+        raise ValueError("lease must be positive")
     current = _aware_utc(now or datetime.now(UTC))
     connection = database.connect()
     try:
-        connection.execute("BEGIN")
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             "DELETE FROM job_locks WHERE lock_key = ? AND expires_at <= ?",
             (lock_key, current.isoformat(timespec="seconds")),
@@ -657,6 +650,37 @@ def _find_usage(database: Database, idempotency_key: str) -> str | None:
         return row[0] if row else None
     finally:
         connection.close()
+
+
+def _check_quota_in_connection(
+    connection,
+    quota_key: str,
+    requested: float,
+    current: datetime,
+) -> QuotaUsage:
+    quota = connection.execute(
+        "SELECT limit_value, period FROM usage_quotas WHERE quota_key = ?",
+        (quota_key,),
+    ).fetchone()
+    if quota is None:
+        raise QuotaExceeded(f"Quota {quota_key} is not configured")
+    limit_value = float(quota[0])
+    period = quota[1]
+    start = _period_start(period, current)
+    used = float(
+        connection.execute(
+            "SELECT COALESCE(SUM(quantity), 0) FROM usage_events "
+            "WHERE event_type = ? AND occurred_at >= ?",
+            (quota_key, start.isoformat(timespec="seconds")),
+        ).fetchone()[0]
+    )
+    status = QuotaUsage(quota_key, used, requested, limit_value, period)
+    if used + requested > limit_value:
+        raise QuotaExceeded(
+            f"Quota exceeded for {quota_key}: {used:g} used + {requested:g} requested "
+            f"is above {limit_value:g} per {period.lower()} period"
+        )
+    return status
 
 
 def _period_start(period: str, current: datetime) -> datetime:

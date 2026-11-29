@@ -69,6 +69,18 @@ def detect_scenes(
         storage=storage,
         storage_root=storage_root,
     )
+    method = f"ffmpeg-scene-{threshold:.2f}"
+    connection = database.connect()
+    try:
+        cached = connection.execute(
+            "SELECT start_seconds, end_seconds FROM scenes "
+            "WHERE source_id = ? AND detection_method = ? ORDER BY start_seconds",
+            (source_id, method),
+        ).fetchall()
+    finally:
+        connection.close()
+    if cached:
+        return [(float(row[0]), float(row[1])) for row in cached]
     executable = shutil.which("ffmpeg")
     if executable is None:
         raise SourceValidationError("ffmpeg is required for scene detection")
@@ -112,7 +124,7 @@ def detect_scenes(
     try:
         connection.execute(
             "DELETE FROM scenes WHERE source_id = ? AND detection_method = ?",
-            (source_id, f"ffmpeg-scene-{threshold:.2f}"),
+            (source_id, method),
         )
         connection.executemany(
             "INSERT INTO scenes (id, source_id, start_seconds, end_seconds, "
@@ -123,7 +135,7 @@ def detect_scenes(
                     source_id,
                     start,
                     end,
-                    f"ffmpeg-scene-{threshold:.2f}",
+                    method,
                     0.5,
                 )
                 for start, end in intervals
