@@ -29,9 +29,11 @@ from clipforge.logging import configure_logging
 from clipforge.oauth import MetaOAuth, OAuthConfig, OAuthError, TokenVault
 from clipforge.oauth_callback import LocalOAuthCallbackServer
 from clipforge.operations import (
+    PermanentJobError,
     analytics_summary,
-    claim_next_job,
     cleanup_partial_artifacts,
+    enqueue_job,
+    execute_next_job,
     operations_report,
     quota_usage_report,
     recover_stale_jobs,
@@ -177,7 +179,11 @@ def _parser() -> argparse.ArgumentParser:
     jobs = commands.add_parser("jobs", help="inspect or recover persistent jobs")
     job_commands = jobs.add_subparsers(dest="job_command", required=True)
     job_commands.add_parser("list")
-    job_commands.add_parser("claim")
+    enqueue_transcription = job_commands.add_parser(
+        "enqueue-transcription", help="queue one idempotent CPU transcription job"
+    )
+    enqueue_transcription.add_argument("source_id")
+    job_commands.add_parser("work", help="execute one due allowlisted job")
     job_commands.add_parser("recover")
 
     commands.add_parser("usage", help="show quotas, measured usage and storage")
@@ -428,7 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "revenue":
             return _revenue(database)
         if args.command == "jobs":
-            return _jobs(database, args)
+            return _jobs(database, args, settings, media_storage)
         if args.command == "usage":
             report = operations_report(
                 database, storage_root=settings.database_path.parent / "media"
@@ -789,16 +795,73 @@ def _revenue(database: Database) -> int:
     return 0
 
 
-def _jobs(database: Database, args: argparse.Namespace) -> int:
+def _jobs(
+    database: Database,
+    args: argparse.Namespace,
+    settings: Settings,
+    media_storage,
+) -> int:
     if args.job_command == "recover":
         print(json.dumps(recover_stale_jobs(database), indent=2))
         return 0
-    if args.job_command == "claim":
-        job = claim_next_job(database)
-        if job is None:
+    if args.job_command == "enqueue-transcription":
+        connection = database.connect()
+        try:
+            source = connection.execute(
+                "SELECT authorization_status FROM ingested_sources WHERE id = ?",
+                (args.source_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+        if source is None:
+            raise ValueError("Source was not found")
+        if source[0] == "BLOCKED":
+            raise ValueError("Blocked-rights sources cannot be queued for transcription")
+        job = enqueue_job(
+            database,
+            job_type="transcribe",
+            entity_id=args.source_id,
+            idempotency_key=f"transcribe:{args.source_id}:small:cpu-int8",
+        )
+        print(f"Transcription job {job.job_id}: {job.status} ({job.attempts}/{job.max_attempts})")
+        return 0
+    if args.job_command == "work":
+
+        def transcribe(job) -> None:
+            if not job.entity_id:
+                raise PermanentJobError("SOURCE_ID_REQUIRED")
+            connection = database.connect()
+            try:
+                source = connection.execute(
+                    "SELECT authorization_status FROM ingested_sources WHERE id = ?",
+                    (job.entity_id,),
+                ).fetchone()
+            finally:
+                connection.close()
+            if source is None:
+                raise PermanentJobError("SOURCE_NOT_FOUND")
+            if source[0] == "BLOCKED":
+                raise PermanentJobError("SOURCE_RIGHTS_BLOCKED")
+            media_root = settings.database_path.parent / "media"
+            transcribe_source(
+                database,
+                job.entity_id,
+                model_name="small",
+                cpu_threads=4,
+                model_cache=settings.database_path.parent / "models",
+                storage=media_storage,
+                storage_root=media_root,
+                lock_owner_id=job.job_id,
+            )
+
+        execution = execute_next_job(database, {"transcribe": transcribe})
+        if execution is None:
             print("No due job is available within the configured concurrency limit.")
             return 0
-        print(f"Claimed {job.job_id}: {job.job_type} attempt {job.attempts}/{job.max_attempts}")
+        if execution.error_code:
+            print(f"Job {execution.job_id}: {execution.status} (error={execution.error_code})")
+            return 1
+        print(f"Job {execution.job_id}: {execution.status}")
         return 0
     connection = database.connect()
     try:

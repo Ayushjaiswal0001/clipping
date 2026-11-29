@@ -10,20 +10,20 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; the authenticated API identity was verified as that account. Latest verified remote `main` at the time of this status checkpoint is `44a43672273c4627bf7cc2a7c2321db1130adcb9`, independently confirmed by `git fetch` and the authenticated commit API. Pushes were fast-forward only; no other account or force-push was used.
-- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
+- GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; the authenticated API identity and repository push permission were verified as that account. Before this continuation's local work, fetch confirmed remote `main` at `778f12647f161ba0c7c5442b71440ff3b4798986`, exactly matching local `main`. No other account or force-push was used.
+- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty. The latest hosted run observed, Operations recovery `46237424369`, was skipped by its guard with no job steps.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
 - The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
 - The implementation commits use GitHub's `[skip ci]` marker while Actions usage is blocked. Schedules remain gated because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
 
 ## Verification completed locally
 
-- 104 unit and integration tests passed, including concurrent quota and queue-claim tests, render-cache recovery, editorial review gates, campaign-platform publishing/submission gates, and a composed synthetic end-to-end test.
+- 109 unit and integration tests passed, including the composed synthetic pipeline, idempotent transcription enqueue/worker execution, transient retry/dead-letter handling, secret-safe error recording, and recovery that respects active worker locks.
 - Ruff lint and format checks, `uv lock --check`, Python compileall, and `git diff --check` passed after the latest implementation changes.
-- `pip-audit` of the all-extras/all-groups locked dependency export reported no known vulnerabilities against OSV and PyPI; no dependency changed in the latest implementation.
+- Fresh `pip-audit` 2.10.1 checks against OSV and PyPI reported no known vulnerabilities for the all-extras/all-groups locked environment; no dependency changed.
 - High-confidence credential-pattern scan was clean.
 - Local CLI config check, doctor, database health, and publishing dry-run passed. The publishing dry-run sent no Meta request.
-- Cloud credentials were checked without printing values: Turso URL/token and R2 endpoint/keys are absent.
+- Cloud credentials were checked without printing values: Turso URL/token, all `CLIPFORGE_S3_*` connection settings, and Meta app/token settings are absent.
 
 ## Milestones
 
@@ -56,11 +56,11 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 ### M8: operations — local partial
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker now idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. This worker has not been run in a cloud workflow. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
 ### M9: cloud synchronization — source synchronization verified; cloud operations blocked
 
-The reliability and editorial/platform safety implementation are on remote `main`; the latest verified synchronization checkpoint is `44a43672273c4627bf7cc2a7c2321db1130adcb9`. All eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
+The editorial/platform safety implementation is on remote `main` at `778f12647f161ba0c7c5442b71440ff3b4798986`; this continuation's worker change is still local pending its safe push. All eight workflows remain verified and active. No cloud execution was started because the correct owner's Actions budget was previously verified as exhausted/usage-blocked; the current authenticated billing API call also requires an unavailable `user` scope. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 

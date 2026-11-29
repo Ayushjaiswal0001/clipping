@@ -49,6 +49,7 @@ These rules apply to every future Codex session.
 
 - Inspect the repository before making changes.
 - Use only the verified GitHub identity `Ayushjaiswal0001` and repository `Ayushjaiswal0001/clipping`; never push or publish project code from another account or to another remote.
+- Before GitHub CLI or Git network operations, clear inherited `GITHUB_TOKEN` and `GH_TOKEN` overrides, explicitly select the stored `Ayushjaiswal0001` login, and verify `gh api user --jq .login` matches before accessing the repository.
 - Preserve all working features.
 - Never overwrite valid implementations without justification.
 - Never discard uncommitted work.
@@ -498,6 +499,11 @@ Implement:
 - Concurrency limits.
 - Usage quotas.
 - Safe cleanup.
+
+Workers must execute only explicitly registered job types. Queue claims must run
+the handler and persist success or a bounded retry/dead-letter result; operator
+commands must not leave claimed work running without an executor. Stale recovery
+must respect an unexpired execution lock.
 
 An interrupted job must resume without creating duplicate clips, posts, submissions, or payments.
 

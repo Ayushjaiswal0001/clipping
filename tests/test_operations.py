@@ -9,12 +9,14 @@ from threading import Barrier
 from clipforge.config import Settings
 from clipforge.db import Database
 from clipforge.operations import (
+    PermanentJobError,
     QuotaExceeded,
     acquire_job_lock,
     analytics_summary,
     claim_next_job,
     cleanup_partial_artifacts,
     enqueue_job,
+    execute_next_job,
     fail_job,
     finish_job,
     quota_usage_report,
@@ -151,6 +153,85 @@ class OperationsTests(unittest.TestCase):
         )
         self.assertIsNone(claim_next_job(self.database, now=self.now + timedelta(hours=2)))
 
+    def test_worker_executes_allowlisted_job_and_persists_success(self):
+        queued = enqueue_job(
+            self.database,
+            job_type="transcribe",
+            entity_id="source-1",
+            idempotency_key="worker:transcribe:source-1",
+        )
+        handled = []
+        execution = execute_next_job(
+            self.database, {"transcribe": lambda job: handled.append(job.job_id)}, now=self.now
+        )
+        self.assertEqual(handled, [queued.job_id])
+        self.assertEqual(execution.job_id, queued.job_id)
+        self.assertEqual(execution.status, "SUCCEEDED")
+        connection = self.database.connect()
+        try:
+            row = connection.execute(
+                "SELECT status, attempts, last_error FROM jobs WHERE id = ?", (queued.job_id,)
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(tuple(row), ("SUCCEEDED", 1, None))
+
+    def test_worker_retries_transient_errors_without_persisting_exception_message(self):
+        queued = enqueue_job(
+            self.database,
+            job_type="transcribe",
+            entity_id="source-1",
+            idempotency_key="worker:transient:source-1",
+        )
+
+        def fail(_job):
+            raise RuntimeError("private path and credential-like detail")
+
+        execution = execute_next_job(self.database, {"transcribe": fail}, now=self.now)
+        self.assertEqual(execution.status, "RETRY_WAIT")
+        self.assertEqual(execution.error_code, "RUNTIMEERROR")
+        connection = self.database.connect()
+        try:
+            row = connection.execute(
+                "SELECT status, last_error FROM jobs WHERE id = ?", (queued.job_id,)
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(tuple(row), ("RETRY_WAIT", "RUNTIMEERROR"))
+
+    def test_worker_dead_letters_unknown_and_permanent_jobs(self):
+        unknown = enqueue_job(
+            self.database,
+            job_type="not-registered",
+            entity_id=None,
+            idempotency_key="worker:unknown",
+        )
+        result = execute_next_job(self.database, {}, now=self.now)
+        self.assertEqual(
+            (result.job_id, result.status, result.error_code),
+            (unknown.job_id, "DEAD_LETTER", "UNSUPPORTED_JOB_TYPE"),
+        )
+
+        permanent = enqueue_job(
+            self.database,
+            job_type="transcribe",
+            entity_id="blocked-source",
+            idempotency_key="worker:permanent",
+        )
+
+        def block(_job):
+            raise PermanentJobError("SOURCE_RIGHTS_BLOCKED")
+
+        result = execute_next_job(
+            self.database,
+            {"transcribe": block},
+            now=self.now + timedelta(seconds=1),
+        )
+        self.assertEqual(
+            (result.job_id, result.status, result.error_code),
+            (permanent.job_id, "DEAD_LETTER", "SOURCE_RIGHTS_BLOCKED"),
+        )
+
     def test_concurrent_claimers_respect_global_running_job_limit(self):
         connection = self.database.connect()
         try:
@@ -229,6 +310,39 @@ class OperationsTests(unittest.TestCase):
         )
         self.assertTrue(
             release_job_lock(self.database, lock_key="campaign-discovery", owner_id="runner-2")
+        )
+
+    def test_stale_recovery_does_not_retry_a_job_with_an_active_execution_lock(self):
+        job = enqueue_job(
+            self.database,
+            job_type="transcribe",
+            entity_id="source-1",
+            idempotency_key="transcribe:long-running-source",
+        )
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "UPDATE jobs SET status = 'RUNNING', attempts = 1, started_at = ? WHERE id = ?",
+                ((self.now - timedelta(hours=1)).isoformat(), job.job_id),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        self.assertTrue(
+            acquire_job_lock(
+                self.database,
+                lock_key="transcribe:source-1:small",
+                owner_id=job.job_id,
+                now=self.now,
+                lease=timedelta(hours=2),
+            )
+        )
+        self.assertEqual(
+            recover_stale_jobs(self.database, now=self.now), {"retried": 0, "dead_letter": 0}
+        )
+        self.assertEqual(
+            recover_stale_jobs(self.database, now=self.now + timedelta(hours=3)),
+            {"retried": 1, "dead_letter": 0},
         )
 
     def test_invalid_job_lock_and_recovery_limits_are_rejected(self):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import uuid
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,6 +17,16 @@ from clipforge.db import Database
 
 class QuotaExceeded(RuntimeError):
     """Raised before measured work exceeds its configured resource limit."""
+
+
+class PermanentJobError(RuntimeError):
+    """Raised when retrying a job cannot make it succeed."""
+
+    def __init__(self, error_code: str) -> None:
+        if not error_code or len(error_code) > 100 or not error_code.replace("_", "").isalnum():
+            raise ValueError("Permanent job error code must be a short alphanumeric identifier")
+        self.error_code = error_code.upper()
+        super().__init__(self.error_code)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +47,13 @@ class QueueJob:
     attempts: int
     max_attempts: int
     idempotency_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class JobExecution:
+    job_id: str
+    status: str
+    error_code: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,16 +220,19 @@ def claim_next_job(database: Database, *, now: datetime | None = None) -> QueueJ
         connection.close()
 
 
-def finish_job(database: Database, job_id: str) -> None:
+def finish_job(database: Database, job_id: str, *, now: datetime | None = None) -> None:
+    current = _aware_utc(now or datetime.now(UTC))
     connection = database.connect()
     try:
+        connection.execute("BEGIN IMMEDIATE")
         cursor = connection.execute(
             "UPDATE jobs SET status = 'SUCCEEDED', completed_at = ?, last_error = NULL "
             "WHERE id = ? AND status = 'RUNNING'",
-            (datetime.now(UTC).isoformat(timespec="seconds"), job_id),
+            (current.isoformat(timespec="seconds"), job_id),
         )
         if cursor.rowcount != 1:
             raise ValueError("Only a running job can succeed")
+        connection.execute("DELETE FROM job_locks WHERE owner_id = ?", (job_id,))
         connection.commit()
     except Exception:
         connection.rollback()
@@ -227,6 +248,7 @@ def fail_job(
     error_code: str,
     now: datetime | None = None,
     base_backoff_seconds: int = 30,
+    permanent: bool = False,
 ) -> str:
     if base_backoff_seconds < 0:
         raise ValueError("base_backoff_seconds must be nonnegative")
@@ -240,7 +262,7 @@ def fail_job(
         if row is None or row[2] != "RUNNING":
             raise ValueError("Only a running job can fail")
         attempts, maximum = int(row[0]), int(row[1])
-        if attempts >= maximum:
+        if permanent or attempts >= maximum:
             status = "DEAD_LETTER"
             next_attempt = None
         else:
@@ -254,6 +276,7 @@ def fail_job(
         )
         if cursor.rowcount != 1:
             raise ValueError("Job state changed before failure could be recorded")
+        connection.execute("DELETE FROM job_locks WHERE owner_id = ?", (job_id,))
         connection.commit()
         return status
     except Exception:
@@ -261,6 +284,47 @@ def fail_job(
         raise
     finally:
         connection.close()
+
+
+def execute_next_job(
+    database: Database,
+    handlers: Mapping[str, Callable[[QueueJob], object]],
+    *,
+    now: datetime | None = None,
+) -> JobExecution | None:
+    """Claim and execute one allowlisted job, persisting retry or terminal state."""
+    job = claim_next_job(database, now=now)
+    if job is None:
+        return None
+    handler = handlers.get(job.job_type)
+    if handler is None:
+        status = fail_job(
+            database,
+            job.job_id,
+            error_code="UNSUPPORTED_JOB_TYPE",
+            now=now,
+            permanent=True,
+        )
+        return JobExecution(job.job_id, status, "UNSUPPORTED_JOB_TYPE")
+    try:
+        handler(job)
+    except PermanentJobError as exc:
+        status = fail_job(
+            database,
+            job.job_id,
+            error_code=exc.error_code,
+            now=now,
+            permanent=True,
+        )
+        return JobExecution(job.job_id, status, exc.error_code)
+    except Exception as exc:
+        # Persist the exception class only; exception messages may contain paths,
+        # provider details or other data that should not enter operational logs.
+        error_code = type(exc).__name__.upper()[:100]
+        status = fail_job(database, job.job_id, error_code=error_code, now=now)
+        return JobExecution(job.job_id, status, error_code)
+    finish_job(database, job.job_id, now=now)
+    return JobExecution(job.job_id, "SUCCEEDED")
 
 
 def recover_stale_jobs(
@@ -278,9 +342,11 @@ def recover_stale_jobs(
     try:
         connection.execute("BEGIN IMMEDIATE")
         rows = connection.execute(
-            "SELECT id, attempts, max_attempts, started_at FROM jobs "
-            "WHERE status = 'RUNNING' AND started_at < ?",
-            (stale_before,),
+            "SELECT j.id, j.attempts, j.max_attempts, j.started_at FROM jobs AS j "
+            "WHERE j.status = 'RUNNING' AND j.started_at < ? "
+            "AND NOT EXISTS (SELECT 1 FROM job_locks AS l "
+            "WHERE l.owner_id = j.id AND l.expires_at > ?)",
+            (stale_before, stamp),
         ).fetchall()
         recovered = 0
         dead = 0
@@ -302,6 +368,7 @@ def recover_stale_jobs(
                     (due, row[0], row[3]),
                 )
                 recovered += cursor.rowcount
+            connection.execute("DELETE FROM job_locks WHERE owner_id = ?", (row[0],))
         connection.execute("DELETE FROM job_locks WHERE expires_at <= ?", (stamp,))
         connection.commit()
         return {"retried": recovered, "dead_letter": dead}

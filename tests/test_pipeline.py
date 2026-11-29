@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -155,6 +156,79 @@ class MediaPipelineTests(unittest.TestCase):
     def test_render_cli_defaults_inside_the_configured_media_root(self):
         args = _parser().parse_args(["render", "candidate-id"])
         self.assertEqual(args.output_dir, Path("media/renders"))
+
+    def test_transcription_job_cli_enqueues_idempotently_and_executes_work(self):
+        source = self.ingest(authorized=False)
+        environment = {
+            "CLIPFORGE_DATABASE_PATH": str(self.root / "state.db"),
+            "PATH": os.environ.get("PATH", ""),
+            "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+            "TEMP": os.environ.get("TEMP", ""),
+            "TMP": os.environ.get("TMP", ""),
+        }
+
+        class FakeModel:
+            def __init__(self, model_name, **kwargs):
+                self.model_name = model_name
+                self.kwargs = kwargs
+
+            def transcribe(self, audio_path, **kwargs):
+                words = [
+                    SimpleNamespace(
+                        start=index * 0.45,
+                        end=index * 0.45 + 0.4,
+                        word=f" {word}",
+                        probability=0.9,
+                    )
+                    for index, word in enumerate(
+                        "Stop scrolling. Here is the surprising truth "
+                        "about podcast editing.".split()
+                    )
+                ]
+                segment = SimpleNamespace(
+                    start=0.0,
+                    end=7.5,
+                    text="Stop scrolling. Here is the surprising truth about podcast editing.",
+                    words=words,
+                )
+                return iter([segment]), SimpleNamespace(language="en")
+
+        def run_transcription(*args, **kwargs):
+            return transcribe_source(*args, model_factory=FakeModel, **kwargs)
+
+        with patch.dict("os.environ", environment, clear=True):
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(["jobs", "enqueue-transcription", source.source_id]), 0)
+                first_output = output.getvalue()
+            job_id = first_output.split()[2].rstrip(":")
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(["jobs", "enqueue-transcription", source.source_id]), 0)
+                self.assertIn(job_id, output.getvalue())
+            with (
+                patch(
+                    "clipforge.cli.transcribe_source", side_effect=run_transcription
+                ) as transcribe,
+                redirect_stdout(StringIO()) as output,
+            ):
+                work_status = main(["jobs", "work"])
+                self.assertEqual(work_status, 0, output.getvalue())
+                self.assertIn("SUCCEEDED", output.getvalue())
+        transcribe.assert_called_once()
+        self.assertEqual(transcribe.call_args.kwargs["lock_owner_id"], job_id)
+        connection = self.database.connect()
+        try:
+            state = connection.execute(
+                "SELECT status, attempts FROM jobs WHERE entity_id = ?", (source.source_id,)
+            ).fetchone()
+            transcript = connection.execute(
+                "SELECT status, model_name, segments_json FROM transcripts WHERE source_id = ?",
+                (source.source_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(tuple(state), ("SUCCEEDED", 1))
+        self.assertEqual(transcript[0:2], ("COMPLETE", "faster-whisper:small:cpu-int8"))
+        self.assertGreater(len(json.loads(transcript[2])[0]["words"]), 0)
 
     def test_instagram_authorize_cli_is_opt_in_and_defaults_to_bounded_wait(self):
         args = _parser().parse_args(["instagram", "authorize"])

@@ -6,15 +6,15 @@ Current state as of 29 November 2026. Do not commit credentials.
 
 GitHub access is restricted to `Ayushjaiswal0001`; the remote is `https://github.com/Ayushjaiswal0001/clipping.git`. Authenticated API identity is verified separately from unauthenticated access (the latter returns 404 for the private repository). All eight workflows were inspected previously; repo Actions secrets and variables are empty.
 
-The correct owner's Actions budget page shows a `$0.00` budget, `$0.00` spent, 100% of budget limit used, and **Usage blocked**. The billing API still returns 404 and advertises OAuth scope `user`; therefore the separate included-minute balance is not visible. No Actions budget setting was changed and no hosted workflow was dispatched. Commits use GitHub's documented skip-ci marker while usage is blocked; scheduled workflow bodies remain gated by `CLIPFORGE_AUTOMATION_ENABLED=true`. Branch-protection inspection returned HTTP 403, so protection requirements remain unverified.
+The last verified Actions budget page for the correct owner showed `$0.00` budget, `$0.00` spent, 100% of budget limit used, and **Usage blocked**. A fresh authenticated identity check returned `Ayushjaiswal0001`; its billing API still returns 404 and states OAuth scope `user` is required, so remaining included minutes could not be read. The most recent hosted Operations recovery run (`46237424369`) was skipped at the job guard and executed no steps. No Actions budget setting was changed and no workflow was dispatched. Commits use GitHub's documented skip-ci marker while usage is blocked; scheduled workflow bodies remain gated by `CLIPFORGE_AUTOMATION_ENABLED=true`. Branch-protection inspection returned HTTP 403, so protection requirements remain unverified.
 
 ## Turso
 
-TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are absent from the local environment, and the repository Actions secret list is empty. Remote connection, migration, read/write, transaction, reconnection, and cross-workflow persistence have not been exercised. Mocked driver tests and local SQLite tests pass.
+TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are absent from the local environment, and the repository Actions secret list is empty. Remote connection, migration, read/write, transaction, reconnection, and cross-workflow persistence have not been exercised. Mocked driver tests and local SQLite tests pass. A safe local transcription worker is now available, but its remote persistence and hosted execution remain blocked by these missing credentials and runner allowance.
 
 ## Persistent media storage
 
-The repository now supports local storage and an S3-compatible backend suitable for Cloudflare R2. No endpoint, bucket, or access credentials are configured. Unit tests use a fake S3 client and local filesystem; no live provider upload/download or recovery test was run.
+The repository now supports local storage and an S3-compatible backend suitable for Cloudflare R2. The expected `CLIPFORGE_S3_*` settings are absent, and no endpoint, bucket, or access credentials are configured. Unit tests use a fake S3 client and local filesystem; no live provider upload/download or recovery test was run.
 
 Cloudflare R2 currently includes 10 GB-month Standard storage, 1 million Class A requests, 10 million Class B requests, and free egress each month. The free tier excludes Infrequent Access storage. Usage above allowances is billable; see [current Cloudflare pricing](https://developers.cloudflare.com/r2/pricing/). No bucket or paid resource was provisioned.
 

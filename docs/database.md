@@ -15,6 +15,8 @@ Dates are stored as UTC ISO strings where application code writes them. Foreign 
 
 Quota event writes and queue claims use `BEGIN IMMEDIATE` so concurrent local workers serialize the read-then-write capacity check. Failure, stale-job recovery, and render/transcription locks also guard their state transitions. Concurrent quota and queue-claim tests pass on SQLite. These transaction and recovery guarantees have not been exercised against Turso in this environment.
 
+`clipforge jobs enqueue-transcription <source-id>` creates an idempotent `transcribe` job, and `clipforge jobs work` executes one due job. The worker's explicit handler allowlist currently contains only CPU transcription; unsupported types are dead-lettered instead of being silently acknowledged. Errors persist only exception classes, and stale recovery honors an unexpired lock owned by the running queue job. The old claim-only CLI path was removed because it could strand work in `RUNNING`. Install the optional processing dependencies before running the worker. This is locally tested, not yet hosted or verified against Turso.
+
 ## Remote Turso setup
 
 The current official [Python Quickstart](https://docs.turso.tech/sdk/python/quickstart) recommends `turso_serverless` for direct remote database access from stateless/serverless jobs and documents the same URL/token environment variables used here. The repository code is wired to that DB-API driver. Only SQLite has been verified against a live database because there is no Turso account/database credential in this environment.

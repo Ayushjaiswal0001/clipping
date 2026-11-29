@@ -92,10 +92,13 @@ def transcribe_source(
     model_factory: Any | None = None,
     storage: MediaStorage | None = None,
     storage_root: Path | None = None,
+    lock_owner_id: str | None = None,
 ) -> TranscriptionResult:
     if not model_name.strip():
         raise ValueError("model_name is required")
-    owner_id = str(uuid.uuid4())
+    owner_id = lock_owner_id or str(uuid.uuid4())
+    if not owner_id.strip():
+        raise ValueError("lock_owner_id cannot be empty")
     lock_key = f"transcribe:{source_id}:{model_name}"
     if not acquire_job_lock(
         database, lock_key=lock_key, owner_id=owner_id, lease=timedelta(hours=24)
