@@ -5,15 +5,15 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 ## Decision
 
-**Not production ready.** The local pipeline and safety controls remain verified. The app passes the Turso token directly to `turso_serverless` 0.1.0, whose session adds exactly one `Bearer ` prefix. Hosted validation proves the configured token contains a character outside visible ASCII without exposing it; safer validation now distinguishes a stored Bearer prefix, wrapping quotes, whitespace/control, and non-ASCII. Tigris's global HTTPS endpoint is `https://t3.storage.dev`; application signing is set to region `auto` and path-style, but the Actions endpoint/bucket secret values were not read and await safe workflow validation. The latest hosted probe failed at `HeadObject` with HTTP 403 before upload. The owner-provided console image shows the bucket Private with object ACLs disabled. No credentials were regenerated, billing activated, or cloud writes completed.
+**Not production ready.** The local pipeline and safety controls remain verified. Turso smoke run `46281872126` failed local token-shape validation before connecting: the current `TURSO_AUTH_TOKEN` still contains whitespace, control, or non-ASCII content. GitHub metadata records that secret's last update as `2026-11-29T14:37:58Z`, before the failed run at `16:03:49Z`; the reported correction is not reflected in a later metadata update. Tigris endpoint, bucket and `auto` signing-region preflight passed in run `46282570552`, but the first `HeadObject` returned 403 before any upload. The console confirms the bucket is Private with object ACLs disabled. No remote database operation or object mutation succeeded; no credentials were regenerated or billing activated.
 
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
 - GitHub access is restricted to `Ayushjaiswal0001`. Both remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; after removing inherited token overrides, the authenticated identity was `Ayushjaiswal0001` and push permission was `true`. Repair commit `7f0e9a69ef1b13c18d837741ec352274a179deb1` is synchronized to remote `main` by fast-forward from `8b6a49bb1c6dc27a2a030dfe8f9b3515d64ec56b`. No force-push was used.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Owner-scoped metadata confirms all six repository secret names for Turso and Tigris; secret values were not read. Repository variables remain empty. A new opt-in storage preflight in `operations-recovery.yml` uses the existing storage adapter; the transcription worker now requires both DB recovery and storage-preflight success. The worker remains undispatched.
-- Latest owner-scoped hosted CI run `46280613395` passed 120 tests, Ruff lint, and formatting on `7f0e9a69ef1b13c18d837741ec352274a179deb1`; actual logs show `Ran 120 tests in 10.939s`, `All checks passed!`, and `68 files already formatted`. Storage/recovery run `46278129386` failed its first `HeadObject` with HTTP 403 before upload; DB authentication preflight failed closed and the worker stayed disabled. Earlier synthetic media `46268591622` (19 integration tests) and publishing safety dry run `46268698801` (no Instagram request) remain passed.
-- Owner billing UI showed GitHub Free included compute `$0.04 used / $12.00 included` and Actions storage `0 / 0.5 GB` before the recent short workflows. The meter was not refreshed afterward; no precise post-run remainder is claimed. No billable overage, payment, upgrade, or budget change was performed. Tigris November meter showed 0 requests, 0 GiB-month, `$0.00` and no billing details before the tiny preflight; branch-protection inspection remains unavailable (HTTP 403).
+- Latest owner-scoped hosted CI run `46280613395` passed 120 tests, Ruff lint, and formatting on `7f0e9a69ef1b13c18d837741ec352274a179deb1`; actual logs show `Ran 120 tests in 10.939s`, `All checks passed!`, and `68 files already formatted`. Turso smoke `46281872126` failed token-shape validation before DB connection. Operations run `46282570552` verified exact Tigris endpoint/bucket mapping, then failed its first `HeadObject` with HTTP 403 before upload; its DB recovery job failed the same Turso validation and the worker was skipped. No remote DB write or object upload/download/deletion was performed. Earlier synthetic media `46268591622` (19 integration tests) and publishing safety dry run `46268698801` (no Instagram request) remain passed.
+- Owner billing UI showed GitHub Free included compute `$0.04 used / $12.00 included` and Actions storage `0 / 0.5 GB` before the recent short workflows. The meter was not refreshed afterward; no precise post-run remainder is claimed. No billable overage, payment, upgrade, or budget change was performed. Tigris November meter showed 0 requests, 0 GiB-month, `$0.00` before the latest preflight; no PUT/GET/DELETE occurred, and the exact refreshed meter was not captured. Branch-protection inspection remains unavailable (HTTP 403).
 - The latest scheduled Operations run (`46237424369`) was skipped with zero job steps and no logs. Implementation commits use GitHub's `[skip ci]` marker; scheduled workflows remain guarded because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
 
 ## Verification completed locally
@@ -31,7 +31,7 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 ### M0–M1: foundation — complete locally
 
-Typed configuration, SQLite, Turso driver integration, migrations, CLI health, redaction, disabled-by-default automation, and CI foundation are implemented. Live Turso use is still blocked by missing credentials.
+Typed configuration, SQLite, Turso driver integration, migrations, CLI health, redaction, disabled-by-default automation, and CI foundation are implemented. Turso credentials are configured in GitHub, but the existing auth-token secret still fails safe format validation; no remote transaction has succeeded.
 
 ### M2: campaign intelligence — partial
 
@@ -58,11 +58,11 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 ### M8: operations — local partial
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Direct transcription retains its 24-hour lock; queued-worker transcription now uses an 8-hour lease, two hours beyond the hosted job's hard six-hour timeout. Four focused worker/recovery tests and eight workflow-safety tests pass, including a timeout-to-lease margin guard. The default-off cloud worker still lacks Turso/R2 credentials, so remote recovery and persistence remain unverified.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Direct transcription retains its 24-hour lock; queued-worker transcription now uses an 8-hour lease, two hours beyond the hosted job's hard six-hour timeout. Four focused worker/recovery tests and eight workflow-safety tests pass, including a timeout-to-lease margin guard. The default-off cloud worker has not run: hosted database authentication and storage preflight both fail, so remote recovery and persistence remain unverified.
 
 ### M9: cloud synchronization and hosted smoke — partial
 
-The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`. The existing recovery workflow's default-off, manual, secret-gated worker was committed as `8b67a5f51d2a900c1c70fc8d15c966ea5195f005` and independently verified on remote `main`. Short safe CI, synthetic-media, and publishing-dry-run workflows have now run on GitHub-hosted standard runners under the visible included compute allowance. The real transcription worker remains unrun because Turso and R2 credentials are absent.
+The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`. The existing recovery workflow's default-off, manual, secret-gated worker was committed as `8b67a5f51d2a900c1c70fc8d15c966ea5195f005` and independently verified on remote `main`. Short safe CI, synthetic-media, publishing-dry-run, and cloud-preflight workflows have run on GitHub-hosted standard runners. The current branch at this checkpoint is `62166b95c3b8e4623a5d99e1cb5c339da3b0466f`; both cloud preflights still fail, and the real transcription worker remains skipped.
 
 ### M10: production acceptance — blocked
 
@@ -71,8 +71,8 @@ Remote database transactions/recovery, real object upload/download across workfl
 ## External blockers
 
 1. GitHub Actions: short safe workflows pass under the verified included compute allowance. Recheck the included-usage meter before additional runs because it did not refresh after the last three jobs; the unchanged `$0` Actions budget blocks billable overage.
-2. Turso database URL/token and a successful remote migration/read/write/reconnect test.
-3. A private Standard R2 bucket and scoped credentials, only if the owner can verify an account-level bound against billable usage (Cloudflare's documented spend limits exclude R2), followed by live integrity and cross-workflow recovery checks.
+2. Correct the existing GitHub `TURSO_AUTH_TOKEN` secret to a raw one-line token with visible ASCII and no whitespace; hosted run `46281872126` fails the safe format check before remote authentication. Then pass two separate migration/read/write smoke runs.
+3. The Tigris endpoint/bucket/region preflight passes, but run `46282570552` fails `HeadObject` with 403 before upload. Verify the existing key's exact policy is attached to `clipforge-prod-media` and grants the least-privilege object and bucket actions in [next actions](docs/NEXT_ACTION.md); then pass private upload/integrity/download/delete.
 4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.
 5. Meta app credentials and owner-initiated account authorization.
 6. Any approved notification destination, if external alerts are required.
