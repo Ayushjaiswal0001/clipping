@@ -20,10 +20,11 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 - 109 unit and integration tests passed, including the composed synthetic pipeline, idempotent transcription enqueue/worker execution, transient retry/dead-letter handling, secret-safe error recording, and recovery that respects active worker locks.
 - Ruff lint and format checks, `uv lock --check`, Python compileall, and `git diff --check` passed after the latest implementation changes.
+- Same-day acceleration checkpoint reran `uv lock --check`, Ruff lint, Ruff format, and locked all-groups/all-extras dependency audits; OSV and PyPI reported no known vulnerabilities. The test suite was not repeated because no code changed.
 - Fresh `pip-audit` 2.10.1 checks against OSV and PyPI reported no known vulnerabilities for the all-extras/all-groups locked environment; no dependency changed.
 - High-confidence credential-pattern scan was clean.
 - Local CLI config check, doctor, database health, and publishing dry-run passed. The publishing dry-run sent no Meta request.
-- Cloud credentials were checked without printing values: Turso URL/token, all `CLIPFORGE_S3_*` connection settings, and Meta app/token settings are absent.
+- Cloud credentials were checked without printing values: Turso URL/token, all `CLIPFORGE_S3_*` connection settings, and the CLI's `CLIPFORGE_META_APP_ID`, `CLIPFORGE_META_APP_SECRET`, `CLIPFORGE_META_REDIRECT_URI`, and `CLIPFORGE_TOKEN_ENCRYPTION_KEY` are absent. Turso, Wrangler, and AWS CLIs/config sessions were unavailable.
 
 ## Milestones
 
@@ -56,7 +57,7 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 ### M8: operations — local partial
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker now idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Existing `operations-recovery.yml` includes a separate manual worker job, default-off and secret-gated. It has not been run in the cloud. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. The default-off manual cloud worker has not run because its Turso/R2 credentials are absent. Reliability review found the source-transcription lock is 24 hours versus the workflow's 6-hour timeout; a hard runner loss can therefore delay stale recovery, although the lease protects active work and was not changed without cloud telemetry. No remote DB/bucket or cross-workflow persistence is verified.
 
 ### M9: cloud synchronization and hosted smoke — partial
 
