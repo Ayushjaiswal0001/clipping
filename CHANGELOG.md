@@ -25,8 +25,13 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Added a manual opt-in live S3-compatible storage probe using the existing adapter; it verifies a unique small object through upload, SHA-256/size check, download, deletion, and absence check. The transcription job now requires successful DB recovery and storage preflight.
 - Added safe object-probe failure diagnostics for the operation stage and provider status/code without logging endpoint credentials or secret values.
 - Added single-line printable validation for Turso auth tokens so invalid header whitespace fails without echoing secret contents.
+- Made Turso token errors distinguish a stored `Bearer ` prefix and wrapping quotes from whitespace/control or non-ASCII input; confirmed the locked `turso_serverless` 0.1.0 implementation adds one `Bearer ` prefix to the raw token.
+- Identified the storage preflight's first request as S3 `HeadObject` and included that operation name in redacted diagnostics. Recorded the observed 403 and its possible missing-object `ListBucket` semantics without claiming valid credentials or a successful upload.
+- Added a fail-closed workflow check that compares the configured endpoint and bucket to this Tigris deployment and sets the signing region to `auto`, without printing configured values.
 
 ### Verification
+
+- Full local suite passed 120 tests after the Turso/Tigris authentication diagnostic and endpoint-preflight changes. Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. No live database or object-storage operation succeeded in this checkpoint.
 
 - 109 tests passed, including queue execution, idempotency, bounded error handling and active-lock recovery. The FFmpeg-backed worker CLI test also passed with a deterministic transcription model. Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. Fresh `pip-audit` 2.10.1 checks of the locked all-extras/all-groups environment found no known vulnerabilities against OSV or PyPI; no dependency changed.
 - Seven workflow safety tests passed, including default-off manual worker gating, secret names, disabled publishing/submissions, pinned actions and read-only permissions. All eight workflow YAML files parsed. The owner later added the six Turso/Tigris secret names; smoke run `46274905167` failed before DB access due to a masked invalid HTTP-header value, so the hosted worker remains undispatched. Safe CI, media smoke, and publishing dry-run workflows passed under included compute.

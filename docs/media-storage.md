@@ -8,9 +8,19 @@ Migration 006 adds storage_backend and storage_key to source and rendered-asset 
 
     uv sync --locked --extra storage
 
-Configuration is documented in .env.example. R2 mode requires an HTTPS endpoint, bucket, access key ID, secret key and region. Secrets are omitted from settings representations and must be supplied through the environment or an approved secret store.
+Configuration is documented in .env.example. S3-compatible mode requires an HTTPS endpoint, bucket, access key ID, secret key and signing region. Secrets are omitted from settings representations and must be supplied through the environment or an approved secret store.
 
-## Zero-budget provider candidate: Cloudflare R2
+## Current provider checkpoint: Tigris
+
+The configured provider is Tigris. Its console reports bucket `clipforge-prod-media` in Global Standard, and its global S3 endpoint is `https://t3.storage.dev`; the expected signing region is `auto`. The owner-provided settings screenshot shows the bucket is **Private** and object ACLs are disabled. The owner-provided usage view shows 0 requests, 0 storage and `$0.00`. No billing details were entered. GitHub Actions secret values are intentionally unread; the recovery workflow now checks the exact Tigris endpoint and bucket using boolean validation without printing either value.
+
+The application uses boto3 with path-style addressing, the configured access-key ID and secret-key environment values, and the configured signing region. It does not set ACLs. The first live probe failed before upload on `HeadObject` for a unique absent object, with HTTP 403. This does not establish that the secret is wrong: `HeadObject` requires `s3:GetObject`, while S3 may report 403 for a nonexistent key when bucket `s3:ListBucket` is not allowed. Missing object permission, a key/bucket scope mismatch, or rejected signing credentials can also produce 403. The access-key policy itself has not been read and no cloud object was created.
+
+The adapter needs `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` for normal object operations under the `clipforge/` namespace. Bucket `s3:ListBucket` is needed for stale partial listing and for a missing-key HEAD to be reported as 404; scope it to the ClipForge prefix where the Tigris policy editor permits without breaking that missing-key check. Boto3 multipart uploads for larger media may require the corresponding multipart abort/list/complete permissions in Tigris. No administrator, public-access, ACL-write, or unrelated bucket permission is required. See [AWS HeadObject permission/error behavior](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) and [Tigris S3-compatible access features](https://www.tigrisdata.com/features/).
+
+Tigris lists a monthly free allowance of 5 GB Standard, 10,000 Class A and 100,000 Class B requests, with free egress. It also states that HTTP 403 error responses are not charged. Above-free usage has published rates; this is not a spend cap. See [Tigris pricing](https://www.tigrisdata.com/pricing/). No paid provisioning or billing activation occurred.
+
+## Alternative provider: Cloudflare R2
 
 R2 supports the S3 API used by this implementation. Current Cloudflare pricing lists these monthly included Standard-class allowances:
 
@@ -23,7 +33,7 @@ R2 supports the S3 API used by this implementation. Current Cloudflare pricing l
 
 The free tier applies to Standard storage only. Infrequent Access storage is excluded and adds retrieval fees. Above the free allowance, Standard storage is currently $0.015 per GB-month, Class A is $4.50 per million requests, and Class B is $0.36 per million requests. Cloudflare rounds usage up to billing units. See [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 
-This is a zero-budget candidate only while use stays inside the free allowance. Account subscription and overage billing still apply; a free tier is not a spend cap. No account, bucket, key, or paid resource was provisioned.
+This is an alternative only while use stays inside the free allowance. Account subscription and overage billing still apply; a free tier is not a spend cap.
 
 ## Owner setup
 
@@ -44,4 +54,4 @@ This is a zero-budget candidate only while use stays inside the free allowance. 
 
 ## Evidence and limits
 
-Local storage, fake S3 upload/download, metadata integrity, corruption rejection, key traversal protection, and partial cleanup are unit-tested. The full local suite passes. There are no R2 credentials or bucket, so live endpoint connectivity, actual billable usage, and cross-workflow persistence remain unverified.
+Local storage, fake S3 upload/download, metadata integrity, corruption rejection, key traversal protection, and partial cleanup are unit-tested. The current Tigris adapter has not passed a live upload/download/delete probe; cross-workflow object persistence and real-media recovery remain unverified. The provider's exact key policy and the values of the four storage secrets were not read.

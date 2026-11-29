@@ -93,6 +93,7 @@ class WorkflowSafetyTests(unittest.TestCase):
             r"\s*&&\s*inputs\.run_transcription_worker",
         )
         self.assertIn("CLIPFORGE_MEDIA_STORAGE_BACKEND: r2", content)
+        self.assertIn("CLIPFORGE_S3_REGION: auto", content)
         for secret in (
             "TURSO_DATABASE_URL",
             "TURSO_AUTH_TOKEN",
@@ -125,6 +126,9 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertIn("needs: [recover-and-clean, object-storage-probe]", worker_section)
         self.assertIn("inputs.run_storage_probe", worker_section)
         self.assertIn("uv run --locked clipforge storage probe", content)
+        self.assertIn("Verify Tigris endpoint and bucket mapping", content)
+        self.assertIn("t3.storage.dev", content)
+        self.assertIn("clipforge-prod-media", content)
 
     def test_worker_transcription_lease_exceeds_hard_timeout_with_margin(self) -> None:
         workflow = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")

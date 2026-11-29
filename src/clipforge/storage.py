@@ -406,7 +406,9 @@ class S3CompatibleStorage:
                 error_code = response_data.get("Error", {}).get("Code")
             if status_code == 404 or error_code in {"404", "NoSuchKey", "NotFound"}:
                 return None
-            raise StorageError(f"Object metadata request failed ({type(exc).__name__})") from exc
+            raise StorageError(
+                f"S3 HeadObject metadata request failed ({type(exc).__name__})"
+            ) from exc
         metadata = _validate_metadata(response.get("Metadata", {}))
         digest = metadata.get("sha256")
         if not digest or not re.fullmatch(r"[a-f0-9]{64}", digest):

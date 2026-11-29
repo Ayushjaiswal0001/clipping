@@ -54,10 +54,20 @@ class Settings:
             )
         if self.database_url and not self.database_url.startswith(("libsql://", "https://")):
             raise ConfigurationError("TURSO_DATABASE_URL must use libsql:// or https://")
-        if self.database_auth_token and not re.fullmatch(r"[!-~]+", self.database_auth_token):
-            raise ConfigurationError(
-                "TURSO_AUTH_TOKEN must be a single-line printable token without spaces"
-            )
+        token = self.database_auth_token
+        if token:
+            if re.match(r"(?i)^bearer(?:\s|$)", token):
+                raise ConfigurationError(
+                    "TURSO_AUTH_TOKEN must be the raw token, without a Bearer prefix"
+                )
+            if token[0] in "\"'" or token[-1] in "\"'":
+                raise ConfigurationError(
+                    "TURSO_AUTH_TOKEN must not include wrapping quotation marks"
+                )
+            if not re.fullmatch(r"[!-~]+", token):
+                raise ConfigurationError(
+                    "TURSO_AUTH_TOKEN must be visible ASCII on one line without whitespace"
+                )
         normalized_level = self.log_level.upper()
         if normalized_level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
             raise ConfigurationError("CLIPFORGE_LOG_LEVEL must be a standard logging level")

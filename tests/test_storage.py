@@ -109,6 +109,7 @@ class StorageTests(unittest.TestCase):
 
         self.assertEqual(result, 1)
         self.assertIn("upload and metadata verification", output.getvalue())
+        self.assertIn("HeadObject", output.getvalue())
         self.assertIn("provider_status=403", output.getvalue())
         self.assertIn("provider_code=AccessDenied", output.getvalue())
         self.assertNotIn("secret-value-must-not-be-logged", output.getvalue())

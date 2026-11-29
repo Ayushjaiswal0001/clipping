@@ -69,6 +69,7 @@ jobs:
       CLIPFORGE_MEDIA_STORAGE_BACKEND: r2
       CLIPFORGE_S3_ENDPOINT_URL: ${{ secrets.CLIPFORGE_S3_ENDPOINT_URL }}
       CLIPFORGE_S3_BUCKET: ${{ secrets.CLIPFORGE_S3_BUCKET }}
+      CLIPFORGE_S3_REGION: auto
       CLIPFORGE_S3_ACCESS_KEY_ID: ${{ secrets.CLIPFORGE_S3_ACCESS_KEY_ID }}
       CLIPFORGE_S3_SECRET_ACCESS_KEY: ${{ secrets.CLIPFORGE_S3_SECRET_ACCESS_KEY }}
       CLIPFORGE_PUBLISHING_ENABLED: "false"
@@ -97,6 +98,25 @@ jobs:
             Write-Error ("Configure repository Actions secrets: " + ($missing -join ', '))
             exit 1
           }
+      - name: Verify Tigris endpoint and bucket mapping
+        shell: pwsh
+        run: |
+          $endpoint = $null
+          try { $endpoint = [Uri]::new($env:CLIPFORGE_S3_ENDPOINT_URL) } catch { }
+          if ($null -eq $endpoint -or
+              $endpoint.Scheme -cne 'https' -or
+              $endpoint.Host -cne 't3.storage.dev' -or
+              $endpoint.AbsolutePath -notin @('', '/') -or
+              $endpoint.Query -or $endpoint.Fragment -or
+              $endpoint.UserInfo) {
+            Write-Error 'CLIPFORGE_S3_ENDPOINT_URL must be the Tigris global HTTPS origin.'
+            exit 1
+          }
+          if ($env:CLIPFORGE_S3_BUCKET -cne 'clipforge-prod-media') {
+            Write-Error 'CLIPFORGE_S3_BUCKET must target clipforge-prod-media.'
+            exit 1
+          }
+          Write-Output 'Tigris endpoint, bucket mapping, and auto signing region verified; no secret values printed.'
       - name: Install locked storage dependencies
         run: uv sync --locked --extra storage
       - name: Verify private object upload and recovery
@@ -113,6 +133,7 @@ jobs:
       CLIPFORGE_MEDIA_STORAGE_BACKEND: r2
       CLIPFORGE_S3_ENDPOINT_URL: ${{ secrets.CLIPFORGE_S3_ENDPOINT_URL }}
       CLIPFORGE_S3_BUCKET: ${{ secrets.CLIPFORGE_S3_BUCKET }}
+      CLIPFORGE_S3_REGION: auto
       CLIPFORGE_S3_ACCESS_KEY_ID: ${{ secrets.CLIPFORGE_S3_ACCESS_KEY_ID }}
       CLIPFORGE_S3_SECRET_ACCESS_KEY: ${{ secrets.CLIPFORGE_S3_SECRET_ACCESS_KEY }}
       CLIPFORGE_PUBLISHING_ENABLED: "false"

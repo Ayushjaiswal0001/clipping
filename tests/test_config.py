@@ -33,7 +33,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_database_token_rejects_header_whitespace_without_echoing_secret(self) -> None:
         secret_with_line_break = "header-token\n"
-        with self.assertRaisesRegex(ConfigurationError, "single-line printable token") as error:
+        with self.assertRaisesRegex(ConfigurationError, "visible ASCII on one line") as error:
             Settings.from_env(
                 {
                     "TURSO_DATABASE_URL": "libsql://example.turso.io",
@@ -41,6 +41,39 @@ class SettingsTests(unittest.TestCase):
                 }
             )
         self.assertNotIn("header-token", str(error.exception))
+
+    def test_database_token_rejects_duplicate_bearer_prefix_without_echoing_secret(self) -> None:
+        token = "Bearer do-not-print-this"
+        with self.assertRaisesRegex(ConfigurationError, "without a Bearer prefix") as error:
+            Settings.from_env(
+                {
+                    "TURSO_DATABASE_URL": "libsql://example.turso.io",
+                    "TURSO_AUTH_TOKEN": token,
+                }
+            )
+        self.assertNotIn(token, str(error.exception))
+
+    def test_database_token_rejects_wrapping_quotes_without_echoing_secret(self) -> None:
+        token = '"do-not-print-this"'
+        with self.assertRaisesRegex(ConfigurationError, "wrapping quotation marks") as error:
+            Settings.from_env(
+                {
+                    "TURSO_DATABASE_URL": "libsql://example.turso.io",
+                    "TURSO_AUTH_TOKEN": token,
+                }
+            )
+        self.assertNotIn(token, str(error.exception))
+
+    def test_database_token_rejects_non_ascii_without_echoing_secret(self) -> None:
+        token = "do-not-print-thís"
+        with self.assertRaisesRegex(ConfigurationError, "visible ASCII on one line") as error:
+            Settings.from_env(
+                {
+                    "TURSO_DATABASE_URL": "libsql://example.turso.io",
+                    "TURSO_AUTH_TOKEN": token,
+                }
+            )
+        self.assertNotIn(token, str(error.exception))
 
     def test_daily_reel_limit_is_bounded(self) -> None:
         with self.assertRaises(ConfigurationError):
