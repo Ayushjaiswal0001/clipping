@@ -2,6 +2,13 @@
 
 All notable project changes are recorded here. The 29 November reliability and editorial/platform safety implementation and its acceptance records were pushed by fast-forward to the private remote; see the execution log for verified hashes. Final log checkpoint synchronization remains fast-forward only.
 
+## Cloud acceptance checkpoint — 29 November 2026
+
+- Verified owner-scoped GitHub identity `Ayushjaiswal0001`; local `main` and fetched `origin/main` matched at `fca2c7202a4639971a5fe406e0db9db264e639df` before this documentation update.
+- Updated Turso acceptance from blocked to verified in cloud: runs `46287889034` and `46288197371` passed migrations, remote read/write, and independent cross-run persistence. No repeat smoke run was needed.
+- Inspected the S3 adapter and recovery workflow. Documented exact Tigris object and list permissions plus multipart-abort cleanup. Existing Tigris secret metadata has not changed since the prior 403; no object probe or worker dispatch was attempted.
+- Recorded one owner action: create a dedicated `no_default_allow` key, attach a bucket/prefix IAM policy, and replace the two GitHub key secrets. Production remains blocked on private object acceptance, followed by worker and real-media cloud execution. No code/tests, billing, publication, campaign join/submission, or financial actions occurred.
+
 ## Unreleased — 29 November 2026
 
 ### Added
