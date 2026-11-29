@@ -22,7 +22,7 @@ Cloudflare R2 currently includes 10 GB-month Standard storage, 1 million Class A
 
 ## Campaign eligibility and rights
 
-The 29 November public listing recheck returned 73 cards, no visible campaign rates or accepted-platform values, 73 `UNKNOWN` eligibility results, zero scores, and no observed campaign reward facts in the isolated snapshot. Account-specific eligibility and campaign-specific earnings remain unknown. See [the dated campaign evidence](docs/campaign-review-2026-11-29.md). No campaign was joined or applied to and no content was submitted.
+The 29 November adapter snapshot returned 73 cards but extracted no rates or accepted-platform values, leaving all 73 records `UNKNOWN` and unscored. A supplemental read-only official page check found public payout/platform/budget facts for one campaign, but its brief and creator requirements are gated behind joining. Account-specific eligibility, source rights, and payout remain unknown; all campaigns stay `UNRANKED`. See [the dated campaign evidence](docs/campaign-review-2026-11-29.md). No campaign was joined or applied to and no content was submitted.
 
 NASA and USGS records remain rights `PENDING`. Sintel is separately authorized for commercial copyright reuse under CC BY 3.0 when attribution and exclusions are honored. That does not establish that any campaign accepts the footage or its outputs. Three local QA clips have attribution sidecars; none was posted or submitted.
 

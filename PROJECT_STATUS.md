@@ -34,8 +34,8 @@ Typed configuration, SQLite, Turso driver integration, migrations, CLI health, r
 ### M2: campaign intelligence — partial
 
 - Read-only Content Rewards discovery supports the current public card labels View, Show, and Preview. It safely avoids assigning reward values from shared multi-campaign containers.
-- A 29 November read-only refresh returned 73 public cards. The snapshot exposed zero payout rates or allowed-platform values; all 73 remain `UNKNOWN`, none is scored, and no campaign-specific payout evidence was observed. See [the dated evidence snapshot](docs/campaign-review-2026-11-29.md).
-- Current Creator Terms confirm general fee and payout mechanics; campaign rates, caps, budget, exact requirements, account eligibility and payout reliability remain campaign-specific and unverified. All campaigns stay `UNRANKED`.
+- A 29 November read-only adapter refresh returned 73 public cards but extracted no payout or allowed-platform fields; all 73 snapshot records remain `UNKNOWN` and unscored. A separate official public-page check found one campaign's displayed rate, platforms, cap, and remaining budget; that does not establish hidden requirements, account eligibility, or source rights. All campaigns remain `UNRANKED`; see [the dated evidence snapshot](docs/campaign-review-2026-11-29.md).
+- Current Creator Terms confirm general fee mechanics, and the public detail page exposes one campaign's advertised rate and cap. Its hidden requirements, owner eligibility, qualifying views, payout, remaining budget durability, and payout reliability remain unverified. All campaigns stay `UNRANKED`.
 - No campaign was joined and no content was submitted.
 
 ### M3: source ingestion — local partial

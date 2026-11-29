@@ -11,7 +11,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Recorded a local M3–M5 USGS QA run while retaining `PENDING` rights, and preserved the previous NASA results and rights status.
 - Serialized quota consumption and queue claims; guarded job failure and stale recovery updates; added render/transcription locks, render-cache integrity recovery, transcript reuse, and scene-result caching.
 - Added a separate local Sintel M3–M5 run under the Blender Foundation's CC BY 3.0 commercial reuse terms with required attribution. NASA and USGS rights records remain unchanged.
-- Recorded a fresh read-only 73-card campaign snapshot; eligibility and profitability remain unknown where account and campaign payout evidence is missing.
+- Recorded a fresh read-only 73-card campaign snapshot and a public-detail check of one campaign's current rates/platforms/budget; account eligibility, source rights, and true profitability remain unknown.
 - Added explicit human editorial review records; rendering now fails closed until a candidate is approved with an actor and evidence. Rejected candidates cannot be approved later.
 - Added a composed synthetic end-to-end test that exercises local ingest, transcription, FFmpeg scene detection/rendering, editorial review, fake object storage, a no-network publishing dry run, submission blocking without a verified post, empty analytics, and an empty revenue ledger.
 - Tightened publishing and submission preparation to reject campaigns without an explicitly recorded Instagram platform allowance.
