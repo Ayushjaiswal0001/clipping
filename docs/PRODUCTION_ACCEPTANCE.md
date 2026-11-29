@@ -6,7 +6,7 @@ Last reviewed: 29 November 2026. Evidence is local unless a remote result is sta
 
 | Acceptance area | Status | Verified evidence | Remaining condition |
 |---|---|---|---|
-| GitHub synchronization | Pass (pre-change checkpoint) | Only `Ayushjaiswal0001/clipping` was used. Authenticated identity, push permission, exact fetch/push URLs and fetched remote `main` `778f12647f161ba0c7c5442b71440ff3b4798986` matched before this local change. | Worker implementation and this record still require a normal fast-forward push; branch-protection settings remain unreadable (403). |
+| GitHub synchronization | Pass | Only `Ayushjaiswal0001/clipping` was used. The worker implementation commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd` was pushed by normal fast-forward; Git fetch and authenticated API agreed. | Branch-protection settings remain unreadable (403). |
 | Workflow safety | Pass (static) | Eight active workflows; `contents: read`; full-SHA external action pins; checkout credentials not persisted; publishing/submission gates disabled; schedules guarded. Latest observed operations run `46237424369` was skipped at its guard, with no job steps. | No fresh hosted execution because Actions usage is blocked; billing API requires unavailable `user` OAuth scope. |
 | Hosted-runner quota | Blocked | The correct account's Actions budget page shows `$0.00` budget, `$0.00` spent, 100% used, and **Usage blocked**. | Owner must establish an included zero-charge allowance and overage controls before safe smoke dispatch. |
 | Local database | Pass | SQLite health, six migrations, idempotent migration tests, serialized quota and queue operations, and recovery coverage. | Does not prove remote durability. |
