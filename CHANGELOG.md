@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. Existing implementation and documentation commits were fast-forward pushed to the private remote. The 29 November reliability and verification continuation is being recorded and synchronized with fast-forward-only pushes; see the execution log for verified hashes.
+All notable project changes are recorded here. The 29 November reliability implementation and its evidence documentation were pushed by fast-forward to the private remote; see the execution log for verified hashes. Final status-record synchronization is also fast-forward only.
 
 ## Unreleased — 29 November 2026
 

@@ -10,8 +10,8 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- GitHub access is restricted to `Ayushjaiswal0001`. The configured fetch and push URLs are both `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated API identity was verified as that account, while unauthenticated access returned 404 for this private repository. At the latest pre-continuation fetch, remote `main` was `3603131f3606d38aeae6c8ed80ca56a3ba7e7afd`, an ancestor of local `main`; new local commits are being synchronized only after a fresh ancestry and push-permission check. No force-push is permitted.
-- Earlier fast-forward pushes `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` and `0ebf5104a0d3fc79ccbcf059c86a523969d06932` remain in history. The current reliability implementation commit is local `f7f387f` pending the next verified push.
+- GitHub access is restricted to `Ayushjaiswal0001`. The configured fetch and push URLs are both `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated API identity was verified as that account, while unauthenticated access returned 404 for this private repository. A fresh fetch established remote `main` as an ancestor and the account's push permission as true. Reliability commit `f7f387f` and evidence documentation commit `f79f488` were pushed by normal fast-forward; post-push fetch and authenticated API both returned `f79f488c2c1456b373937efe6344144a2eda325b`. No force-push was used.
+- Earlier fast-forward pushes `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` and `0ebf5104a0d3fc79ccbcf059c86a523969d06932` remain in history. The final status/log checkpoint is being synchronized with the same account and fast-forward-only policy.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
 - The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
@@ -61,7 +61,7 @@ Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent
 
 ### M9: cloud synchronization — source synchronization in progress; cloud operations blocked
 
-The storage and workflow implementation is in the existing remote history; all eight workflows were previously inspected. Current local reliability fixes are awaiting ancestry-checked synchronization. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
+The reliability implementation and verification records are on remote `main` at the verified checkpoint `f79f488c2c1456b373937efe6344144a2eda325b`; all eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 
