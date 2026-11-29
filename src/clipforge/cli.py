@@ -852,6 +852,8 @@ def _jobs(
                 storage=media_storage,
                 storage_root=media_root,
                 lock_owner_id=job.job_id,
+                # The hosted job is capped at 360 minutes; keep a two-hour recovery margin.
+                lock_lease=timedelta(hours=8),
             )
 
         execution = execute_next_job(database, {"transcribe": transcribe})

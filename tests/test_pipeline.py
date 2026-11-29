@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import timedelta
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -215,6 +216,7 @@ class MediaPipelineTests(unittest.TestCase):
                 self.assertIn("SUCCEEDED", output.getvalue())
         transcribe.assert_called_once()
         self.assertEqual(transcribe.call_args.kwargs["lock_owner_id"], job_id)
+        self.assertEqual(transcribe.call_args.kwargs["lock_lease"], timedelta(hours=8))
         connection = self.database.connect()
         try:
             state = connection.execute(
@@ -229,6 +231,26 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(tuple(state), ("SUCCEEDED", 1))
         self.assertEqual(transcript[0:2], ("COMPLETE", "faster-whisper:small:cpu-int8"))
         self.assertGreater(len(json.loads(transcript[2])[0]["words"]), 0)
+
+    def test_direct_transcription_keeps_the_24_hour_default_lock_lease(self):
+        with (
+            patch("clipforge.transcription.acquire_job_lock", return_value=True) as acquire,
+            patch("clipforge.transcription._transcribe_source_unlocked", return_value=None),
+            patch("clipforge.transcription.release_job_lock"),
+        ):
+            self.assertIsNone(
+                transcribe_source(
+                    self.database,
+                    "direct-source",
+                    lock_owner_id="direct-call",
+                )
+            )
+        acquire.assert_called_once_with(
+            self.database,
+            lock_key="transcribe:direct-source:small",
+            owner_id="direct-call",
+            lease=timedelta(hours=24),
+        )
 
     def test_instagram_authorize_cli_is_opt_in_and_defaults_to_bounded_wait(self):
         args = _parser().parse_args(["instagram", "authorize"])

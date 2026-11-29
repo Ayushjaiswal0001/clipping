@@ -12,13 +12,13 @@ Three safe workflows passed on standard hosted runners under account `Ayushjaisw
 
 ## Turso
 
-`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are absent from the local environment and the owner-scoped repository Actions secret list. No Turso CLI or authenticated Turso config was found. Remote connection, migration, read/write, transaction, reconnection, and cross-workflow persistence have not been exercised. Mocked driver tests and local SQLite tests pass. A safe local transcription worker and a default-off hosted job are available; remote persistence and hosted worker execution remain blocked by these credentials.
+`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are absent from the local environment and the owner-scoped repository Actions secret list. No Turso CLI or authenticated Turso config was found. Turso's [pricing page](https://turso.tech/pricing) lists a $0 Free plan, but says excess usage is billed when overages are enabled; no account is available to verify overage settings. Remote connection, migration, read/write, transaction, reconnection, and cross-workflow persistence have not been exercised. Mocked driver tests and local SQLite tests pass. A safe local transcription worker and a default-off hosted job are available; remote persistence and hosted worker execution remain blocked by these credentials.
 
 ## Persistent media storage
 
 The repository supports local storage and an S3-compatible backend suitable for Cloudflare R2. `CLIPFORGE_S3_ENDPOINT_URL`, `CLIPFORGE_S3_BUCKET`, `CLIPFORGE_S3_ACCESS_KEY_ID`, and `CLIPFORGE_S3_SECRET_ACCESS_KEY` are absent from the local environment and owner-scoped repository secrets. No Wrangler/AWS CLI or saved config was found. Unit tests use fake S3 and local storage; no live provider upload/download/recovery test was run.
 
-Cloudflare R2 currently includes 10 GB-month Standard storage, 1 million Class A requests, 10 million Class B requests, and free egress each month. The free tier excludes Infrequent Access storage. Usage above allowances is billable; see [current Cloudflare pricing](https://developers.cloudflare.com/r2/pricing/). No bucket or paid resource was provisioned.
+Cloudflare R2 Standard currently includes 10 GB-month storage, 1 million Class A operations, 10 million Class B operations, and free egress; Infrequent Access has no free tier. Above-free usage is billable ([pricing](https://developers.cloudflare.com/r2/pricing/)). Cloudflare's [spending limits](https://developers.cloudflare.com/billing/manage/spend-management/) exclude R2; [budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) notify but do not stop charges. R2 therefore cannot be provisioned under the strict no-billable-overage requirement unless the owner verifies an adequate separate account-level bound. No bucket or paid resource was provisioned.
 
 ## Campaign eligibility and rights
 
@@ -28,9 +28,9 @@ NASA and USGS records remain rights `PENDING`. Sintel is separately authorized f
 
 Candidate scores and `READY` labels are heuristic shortlisting signals, not editorial approval. Rendering now requires a separate persisted human editorial review decision with actor and evidence. Campaign-specific approval and commercial eligibility remain unresolved.
 
-## Worker recovery timing
+## Worker recovery timing — lease aligned; cloud behavior unverified
 
-The transcription source lock lasts 24 hours while the manual hosted worker has a 360-minute job timeout. If the runner is terminated before cleanup releases the lock, recovery intentionally skips that active lock until it expires; this can defer a retry. The lock protects against concurrent duplicate transcription. Shortening it without heartbeat/termination evidence could allow overlapping work, so no lease change was made in this credential-blocked checkpoint.
+Direct transcription keeps its 24-hour source lock. The queued worker now requests an 8-hour source-lock lease, with a two-hour margin beyond the hosted job's 360-minute hard timeout. A terminated worker remains protected from duplicate execution until the lease expires; after that, the recovery workflow can retry it. Four focused tests verified no recovery at 7:59:59, recovery at 8:00 after simulated abrupt loss, and the unchanged 24-hour direct-call default; eight workflow safety tests passed, including a guard against reducing the margin below two hours. This fixes the excessive lease mismatch locally; the hosted timeout/lease behavior is not yet cloud-verified because credentials are absent.
 
 Publishing and manual submission preparation both fail closed unless the campaign's stored accepted-platform evidence includes Instagram. The current public snapshot does not expose this evidence, so those gates remain closed.
 

@@ -111,6 +111,19 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertIn('CLIPFORGE_SUBMISSION_ENABLED: "false"', content)
         self.assertIn("persist-credentials: false", content)
 
+    def test_worker_transcription_lease_exceeds_hard_timeout_with_margin(self) -> None:
+        workflow = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")
+        worker_section = workflow.split("transcription-worker:", maxsplit=1)[1]
+        timeout_match = re.search(r"(?m)^\s+timeout-minutes:\s*(\d+)\s*$", worker_section)
+        self.assertIsNotNone(timeout_match)
+
+        cli_source = (ROOT / "src" / "clipforge" / "cli.py").read_text(encoding="utf-8")
+        lease_match = re.search(r"lock_lease=timedelta\(hours=(\d+)\)", cli_source)
+        self.assertIsNotNone(lease_match)
+        timeout_minutes = int(timeout_match.group(1))
+        lease_minutes = int(lease_match.group(1)) * 60
+        self.assertGreaterEqual(lease_minutes, timeout_minutes + 120)
+
 
 if __name__ == "__main__":
     unittest.main()

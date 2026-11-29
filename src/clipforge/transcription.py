@@ -93,6 +93,7 @@ def transcribe_source(
     storage: MediaStorage | None = None,
     storage_root: Path | None = None,
     lock_owner_id: str | None = None,
+    lock_lease: timedelta = timedelta(hours=24),
 ) -> TranscriptionResult:
     if not model_name.strip():
         raise ValueError("model_name is required")
@@ -100,9 +101,7 @@ def transcribe_source(
     if not owner_id.strip():
         raise ValueError("lock_owner_id cannot be empty")
     lock_key = f"transcribe:{source_id}:{model_name}"
-    if not acquire_job_lock(
-        database, lock_key=lock_key, owner_id=owner_id, lease=timedelta(hours=24)
-    ):
+    if not acquire_job_lock(database, lock_key=lock_key, owner_id=owner_id, lease=lock_lease):
         raise TranscriptionError("Transcription is already in progress for this source and model")
     try:
         return _transcribe_source_unlocked(

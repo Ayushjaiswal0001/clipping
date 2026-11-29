@@ -345,6 +345,44 @@ class OperationsTests(unittest.TestCase):
             {"retried": 1, "dead_letter": 0},
         )
 
+    def test_eight_hour_worker_lease_recovers_after_abrupt_loss(self):
+        job = enqueue_job(
+            self.database,
+            job_type="transcribe",
+            entity_id="source-crash",
+            idempotency_key="transcribe:source-crash:small:cpu-int8",
+        )
+        claimed = claim_next_job(self.database, now=self.now)
+        self.assertEqual(claimed.job_id, job.job_id)
+        self.assertTrue(
+            acquire_job_lock(
+                self.database,
+                lock_key="transcribe:source-crash:small",
+                owner_id=job.job_id,
+                now=self.now,
+                lease=timedelta(hours=8),
+            )
+        )
+
+        # Simulate abrupt process loss: leave the RUNNING job and lease untouched.
+        before_expiry = self.now + timedelta(hours=8) - timedelta(seconds=1)
+        self.assertEqual(
+            recover_stale_jobs(self.database, now=before_expiry),
+            {"retried": 0, "dead_letter": 0},
+        )
+        self.assertEqual(
+            recover_stale_jobs(self.database, now=self.now + timedelta(hours=8)),
+            {"retried": 1, "dead_letter": 0},
+        )
+        connection = self.database.connect()
+        try:
+            recovered = connection.execute(
+                "SELECT status, last_error FROM jobs WHERE id = ?", (job.job_id,)
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(tuple(recovered), ("RETRY_WAIT", "STALE_JOB_RECOVERED"))
+
     def test_invalid_job_lock_and_recovery_limits_are_rejected(self):
         with self.assertRaises(ValueError):
             acquire_job_lock(self.database, lock_key=" ", owner_id="runner", now=self.now)

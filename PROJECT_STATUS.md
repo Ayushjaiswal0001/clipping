@@ -20,6 +20,7 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 - 109 unit and integration tests passed, including the composed synthetic pipeline, idempotent transcription enqueue/worker execution, transient retry/dead-letter handling, secret-safe error recording, and recovery that respects active worker locks.
 - Ruff lint and format checks, `uv lock --check`, Python compileall, and `git diff --check` passed after the latest implementation changes.
+- The queued-worker lease fix passed four focused worker/recovery tests and eight workflow-safety tests, plus Ruff lint/format and diff checks. The full suite has not been rerun on the fix; CI will run on its normal push trigger after synchronization.
 - Same-day acceleration checkpoint reran `uv lock --check`, Ruff lint, Ruff format, and locked all-groups/all-extras dependency audits; OSV and PyPI reported no known vulnerabilities. The test suite was not repeated because no code changed.
 - Fresh `pip-audit` 2.10.1 checks against OSV and PyPI reported no known vulnerabilities for the all-extras/all-groups locked environment; no dependency changed.
 - High-confidence credential-pattern scan was clean.
@@ -57,7 +58,7 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 ### M8: operations — local partial
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. The default-off manual cloud worker has not run because its Turso/R2 credentials are absent. Reliability review found the source-transcription lock is 24 hours versus the workflow's 6-hour timeout; a hard runner loss can therefore delay stale recovery, although the lease protects active work and was not changed without cloud telemetry. No remote DB/bucket or cross-workflow persistence is verified.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Direct transcription retains its 24-hour lock; queued-worker transcription now uses an 8-hour lease, two hours beyond the hosted job's hard six-hour timeout. Four focused worker/recovery tests and eight workflow-safety tests pass, including a timeout-to-lease margin guard. The default-off cloud worker still lacks Turso/R2 credentials, so remote recovery and persistence remain unverified.
 
 ### M9: cloud synchronization and hosted smoke — partial
 
@@ -71,7 +72,7 @@ Remote database transactions/recovery, real object upload/download across workfl
 
 1. GitHub Actions: short safe workflows pass under the verified included compute allowance. Recheck the included-usage meter before additional runs because it did not refresh after the last three jobs; the unchanged `$0` Actions budget blocks billable overage.
 2. Turso database URL/token and a successful remote migration/read/write/reconnect test.
-3. A private Standard R2 bucket and scoped credentials, with spend controls, followed by live integrity and cross-workflow recovery checks.
+3. A private Standard R2 bucket and scoped credentials, only if the owner can verify an account-level bound against billable usage (Cloudflare's documented spend limits exclude R2), followed by live integrity and cross-workflow recovery checks.
 4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.
 5. Meta app credentials and owner-initiated account authorization.
 6. Any approved notification destination, if external alerts are required.
