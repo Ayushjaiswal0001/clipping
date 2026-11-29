@@ -6,7 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       run_transcription_worker:
-        description: "Process one queued CPU transcription job with remote Turso and R2 storage"
+        description: "Process one queued CPU transcription job after DB and storage preflight pass"
+        required: true
+        default: false
+        type: boolean
+      run_storage_probe:
+        description: "Upload, verify, download and delete one temporary private object"
         required: true
         default: false
         type: boolean
@@ -56,8 +61,50 @@ jobs:
           uv run --locked clipforge setup
           uv run --locked clipforge cleanup --older-than-days 7
 
+  object-storage-probe:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_storage_probe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLIPFORGE_MEDIA_STORAGE_BACKEND: r2
+      CLIPFORGE_S3_ENDPOINT_URL: ${{ secrets.CLIPFORGE_S3_ENDPOINT_URL }}
+      CLIPFORGE_S3_BUCKET: ${{ secrets.CLIPFORGE_S3_BUCKET }}
+      CLIPFORGE_S3_ACCESS_KEY_ID: ${{ secrets.CLIPFORGE_S3_ACCESS_KEY_ID }}
+      CLIPFORGE_S3_SECRET_ACCESS_KEY: ${{ secrets.CLIPFORGE_S3_SECRET_ACCESS_KEY }}
+      CLIPFORGE_PUBLISHING_ENABLED: "false"
+      CLIPFORGE_SUBMISSION_ENABLED: "false"
+      CLIPFORGE_PRODUCTION_ENABLED: "false"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv==0.10.10
+      - name: Verify required private storage secrets
+        shell: pwsh
+        run: |
+          $required = @(
+            'CLIPFORGE_S3_ENDPOINT_URL', 'CLIPFORGE_S3_BUCKET',
+            'CLIPFORGE_S3_ACCESS_KEY_ID', 'CLIPFORGE_S3_SECRET_ACCESS_KEY'
+          )
+          $missing = @($required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
+          if ($missing.Count -gt 0) {
+            Write-Error ("Configure repository Actions secrets: " + ($missing -join ', '))
+            exit 1
+          }
+      - name: Install locked storage dependencies
+        run: uv sync --locked --extra storage
+      - name: Verify private object upload and recovery
+        run: uv run --locked clipforge storage probe
+
   transcription-worker:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_transcription_worker }}
+    needs: [recover-and-clean, object-storage-probe]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_transcription_worker && inputs.run_storage_probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:

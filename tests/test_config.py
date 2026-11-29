@@ -31,6 +31,17 @@ class SettingsTests(unittest.TestCase):
         )
         self.assertNotIn("do-not-print-this", repr(settings))
 
+    def test_database_token_rejects_header_whitespace_without_echoing_secret(self) -> None:
+        secret_with_line_break = "header-token\n"
+        with self.assertRaisesRegex(ConfigurationError, "single-line printable token") as error:
+            Settings.from_env(
+                {
+                    "TURSO_DATABASE_URL": "libsql://example.turso.io",
+                    "TURSO_AUTH_TOKEN": secret_with_line_break,
+                }
+            )
+        self.assertNotIn("header-token", str(error.exception))
+
     def test_daily_reel_limit_is_bounded(self) -> None:
         with self.assertRaises(ConfigurationError):
             Settings.from_env({"CLIPFORGE_DAILY_REEL_LIMIT": "4"})

@@ -1,8 +1,11 @@
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from clipforge.cli import _storage_probe
 from clipforge.config import ConfigurationError, Settings
 from clipforge.storage import (
     LocalFilesystemStorage,
@@ -75,6 +78,19 @@ def _r2(client):
 
 
 class StorageTests(unittest.TestCase):
+    def test_s3_storage_probe_uploads_verifies_downloads_and_deletes(self):
+        client = FakeS3Client()
+        storage = _r2(client)
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            result = _storage_probe(storage)
+
+        self.assertEqual(result, 0)
+        self.assertIn("upload, integrity, download, delete", output.getvalue())
+        self.assertEqual(client.objects, {})
+        self.assertEqual(len(client.upload_args), 1)
+
     def test_local_storage_upload_metadata_and_recovery(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

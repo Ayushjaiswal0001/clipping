@@ -88,7 +88,8 @@ class WorkflowSafetyTests(unittest.TestCase):
         )
         self.assertRegex(
             content,
-            r"transcription-worker:\s*\n\s+if:.*github\.event_name == 'workflow_dispatch'"
+            r"transcription-worker:\s*\n\s+needs:.*\n\s+if:.*"
+            r"github\.event_name == 'workflow_dispatch'"
             r"\s*&&\s*inputs\.run_transcription_worker",
         )
         self.assertIn("CLIPFORGE_MEDIA_STORAGE_BACKEND: r2", content)
@@ -110,6 +111,20 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertIn('CLIPFORGE_PUBLISHING_ENABLED: "false"', content)
         self.assertIn('CLIPFORGE_SUBMISSION_ENABLED: "false"', content)
         self.assertIn("persist-credentials: false", content)
+
+    def test_worker_requires_successful_storage_preflight(self) -> None:
+        content = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")
+        self.assertRegex(
+            content,
+            r"run_storage_probe:\s*\n\s+description:.*\n"
+            r"\s+required: true\n\s+default: false\n\s+type: boolean",
+        )
+        self.assertIn("object-storage-probe:", content)
+        self.assertIn("inputs.run_storage_probe", content.split("object-storage-probe:", 1)[1])
+        worker_section = content.split("transcription-worker:", maxsplit=1)[1]
+        self.assertIn("needs: [recover-and-clean, object-storage-probe]", worker_section)
+        self.assertIn("inputs.run_storage_probe", worker_section)
+        self.assertIn("uv run --locked clipforge storage probe", content)
 
     def test_worker_transcription_lease_exceeds_hard_timeout_with_margin(self) -> None:
         workflow = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")

@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import sys
+import tempfile
 import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -40,7 +41,7 @@ from clipforge.operations import (
 )
 from clipforge.rendering import render_candidate, validate_render
 from clipforge.sources import get_source, ingest_local_video
-from clipforge.storage import build_media_storage
+from clipforge.storage import S3CompatibleStorage, StorageError, build_media_storage
 from clipforge.submissions import prepare_campaign_submission
 from clipforge.transcription import transcribe_source
 
@@ -79,6 +80,12 @@ def _parser() -> argparse.ArgumentParser:
     database_commands.add_parser("migrate", help="apply pending SQL migrations")
     database_commands.add_parser("status", help="show database mode and migrations")
     database_commands.add_parser("probe", help="write and read back a durable DB marker")
+
+    storage = commands.add_parser("storage", help="verify configured remote object storage")
+    storage_commands = storage.add_subparsers(dest="storage_command", required=True)
+    storage_commands.add_parser(
+        "probe", help="upload, verify, download and delete one temporary object"
+    )
 
     discovery = commands.add_parser("discover", help="discover public campaign cards")
     discovery.add_argument("--platform", default="instagram", choices=("instagram",))
@@ -210,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
         database = Database(settings)
         media_root = settings.database_path.parent / "media"
         media_storage = build_media_storage(settings, media_root)
+        if args.command == "storage" and args.storage_command == "probe":
+            return _storage_probe(media_storage)
         if args.command == "setup":
             applied = database.migrate()
             media_root.mkdir(parents=True, exist_ok=True)
@@ -551,6 +560,56 @@ def _db_probe(database: Database, settings: Settings) -> int:
         return 1
     mode = "remote Turso" if settings.uses_remote_database else "local SQLite"
     print(f"Database durable marker read back across connections: PASS ({mode})")
+    return 0
+
+
+def _storage_probe(media_storage) -> int:
+    if not isinstance(media_storage, S3CompatibleStorage):
+        print("Live object storage probe requires the configured S3-compatible backend")
+        return 1
+
+    probe_id = uuid.uuid4().hex
+    key = f"probes/{probe_id}.bin"
+    marker_name = "clipforge-probe-id"
+    payload = b"ClipForge private object storage probe v1\n" + probe_id.encode("ascii")
+    with tempfile.TemporaryDirectory(prefix="clipforge-storage-probe-") as directory:
+        root = Path(directory)
+        source = root / "probe.bin"
+        destination = root / "downloaded.bin"
+        source.write_bytes(payload)
+        try:
+            stored = media_storage.put_file(
+                source,
+                key,
+                content_type="application/octet-stream",
+                metadata={marker_name: probe_id},
+            )
+            if stored.size_bytes != len(payload) or stored.metadata.get(marker_name) != probe_id:
+                raise StorageError("Uploaded object metadata did not match the probe")
+            downloaded = media_storage.download_file(
+                key,
+                destination,
+                expected_sha256=stored.sha256,
+                expected_size=len(payload),
+            )
+            if downloaded.sha256 != stored.sha256 or destination.read_bytes() != payload:
+                raise StorageError("Downloaded probe did not match the uploaded bytes")
+            media_storage.delete(key)
+            if media_storage.head(key) is not None:
+                raise StorageError("Deleted probe object remained visible")
+        except Exception as exc:
+            try:
+                existing = media_storage.head(key)
+                if existing is not None and existing.metadata.get(marker_name) == probe_id:
+                    media_storage.delete(key)
+            except Exception:
+                pass
+            print(f"Live object storage probe failed ({type(exc).__name__})")
+            return 1
+
+    print(
+        "S3-compatible object probe passed: upload, integrity, download, delete, and absence check"
+    )
     return 0
 
 
