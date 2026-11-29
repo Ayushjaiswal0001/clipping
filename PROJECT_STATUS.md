@@ -5,17 +5,16 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 ## Decision
 
-**Not production ready.** The local pipeline, safety controls, and persistent-storage abstraction are verified. Real Turso/R2 operations, hosted-runner allowance, account authorization, and campaign-use rights remain unverified.
+**Not production ready.** The local pipeline, safety controls, and persistent-storage abstraction are verified. A zero-charge hosted-runner allowance is now verified for short safe workflows. Real Turso/R2 operations, worker execution with cloud credentials, account authorization, and campaign-use rights remain unverified.
 
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
 - GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated identity and push permission were verified as that account. The worker implementation commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd` and manual cloud-worker workflow commit `8b67a5f51d2a900c1c70fc8d15c966ea5195f005` were pushed normally; a subsequent fetch and authenticated commit API both verified the workflow commit on `main`. No force-push was used.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty. The existing operations workflow now has a manual transcription-worker input that defaults false and requires Turso/R2 secrets; it has not been dispatched. The latest hosted run observed, Operations recovery `46237424369`, was skipped by its guard with no job steps.
-- Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
-- The correct `Ayushjaiswal0001` account's Actions usage page shows `$19.52` gross and `$0` billed for 1–29 November 2026. Its Actions budget is `$0.00` of `$0.00`, 100% used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute allowance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
-- A fresh authenticated fetch under `Ayushjaiswal0001` confirmed local `main` and `origin/main` both at `d9c46ab67c364c235354258cb84fafcff364acb7` (zero ahead/behind). The latest scheduled Operations run (`46237424369`) was skipped with zero job steps and no logs.
-- The implementation commits use GitHub's `[skip ci]` marker while Actions usage is blocked. Schedules remain gated because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
+- Latest owner-scoped runs on `main` at `6ef73ca7dbdaa769c273e25389f930dfa22c809a` all passed: CI `46268448642` in 39 seconds (110 tests, Ruff lint and format), synthetic media pipeline `46268591622` in 36 seconds (19 integration tests), and publishing safety dry run `46268698801` in 7 seconds. The dry-run log states no Instagram API request was sent and publishing remained disabled.
+- The GitHub Free billing overview showed `$12.00` included compute with `$0.01` used and `0 / 0.5 GB` Actions storage, resetting in two days. This was observed before the three short workflow runs; the page had not refreshed its allowance meter afterward. Actions usage showed `$19.52` gross, `$19.52` included discounts and `$0` billable. The account Actions budget remains `$0.00` with **Usage blocked**, retaining a hard stop on billable overage. No budget setting was changed. Branch-protection inspection returned HTTP 403.
+- The latest scheduled Operations run (`46237424369`) was skipped with zero job steps and no logs. Implementation commits use GitHub's `[skip ci]` marker; scheduled workflows remain guarded because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
 
 ## Verification completed locally
 
@@ -59,17 +58,17 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker now idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Existing `operations-recovery.yml` includes a separate manual worker job, default-off and secret-gated. It has not been run in the cloud. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
-### M9: cloud synchronization — source synchronization verified; cloud operations blocked
+### M9: cloud synchronization and hosted smoke — partial
 
-The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`. The existing recovery workflow's default-off, manual, secret-gated worker was committed as `8b67a5f51d2a900c1c70fc8d15c966ea5195f005` and independently verified on remote `main`. No cloud execution was started because the correct owner's Actions budget was previously verified as exhausted/usage-blocked; the current authenticated billing API call also requires an unavailable `user` scope. Turso and R2 operations remain unverified because their credentials are absent.
+The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`. The existing recovery workflow's default-off, manual, secret-gated worker was committed as `8b67a5f51d2a900c1c70fc8d15c966ea5195f005` and independently verified on remote `main`. Short safe CI, synthetic-media, and publishing-dry-run workflows have now run on GitHub-hosted standard runners under the visible included compute allowance. The real transcription worker remains unrun because Turso and R2 credentials are absent.
 
 ### M10: production acceptance — blocked
 
-Remote database transactions/recovery, real object upload/download across workflows, hosted workflow execution under a verified zero-charge allowance, campaign eligibility/payout evidence, campaign-specific use approval, and Meta account verification remain open. Sintel's source copyright is authorized with attribution; its clip outputs have not been cleared for any campaign.
+Remote database transactions/recovery, real object upload/download across workflows, hosted transcription with remote services, campaign eligibility/payout evidence, campaign-specific use approval, and Meta account verification remain open. Sintel's source copyright is authorized with attribution; its clip outputs have not been cleared for any campaign.
 
 ## External blockers
 
-1. GitHub Actions budget: the correct owner's budget page shows `$0.00` budget, `$0.00` spent, 100% used, and **Usage blocked**. The billing API requires the missing user OAuth scope, so included-minute balance remains unavailable.
+1. GitHub Actions: short safe workflows pass under the verified included compute allowance. Recheck the included-usage meter before additional runs because it did not refresh after the last three jobs; the unchanged `$0` Actions budget blocks billable overage.
 2. Turso database URL/token and a successful remote migration/read/write/reconnect test.
 3. A private Standard R2 bucket and scoped credentials, with spend controls, followed by live integrity and cross-workflow recovery checks.
 4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.
