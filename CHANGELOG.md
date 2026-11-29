@@ -17,10 +17,12 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Tightened publishing and submission preparation to reject campaigns without an explicitly recorded Instagram platform allowance.
 - Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
 - Replaced the queue's claim-only CLI with an allowlisted one-job CPU transcription worker, stable enqueue idempotency, safe bounded failure/dead-letter results, and stale recovery that respects active worker locks.
+- Added a manual-only, opt-in transcription worker job to the existing recovery workflow. It defaults off, validates Turso and private R2 secrets, uses locked CPU/storage dependencies and FFmpeg, and keeps publishing and submissions disabled.
 
 ### Verification
 
 - 109 tests passed, including queue execution, idempotency, bounded error handling and active-lock recovery. The FFmpeg-backed worker CLI test also passed with a deterministic transcription model. Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. Fresh `pip-audit` 2.10.1 checks of the locked all-extras/all-groups environment found no known vulnerabilities against OSV or PyPI; no dependency changed.
+- Seven workflow safety tests passed, including default-off manual worker gating, secret names, disabled publishing/submissions, pinned actions and read-only permissions. All eight workflow YAML files parsed. The hosted worker was not dispatched because runner usage is blocked.
 - GitHub access is verified only for `Ayushjaiswal0001`; the worker implementation was pushed by fast-forward as `96347f12ef05683f7e2eb6aaaa492c422ed455dd`, then independently verified by fetch and authenticated commit API. Live Turso, R2 and hosted-worker operations remain unverified.
 - The correct owner's Actions budget is `$0.00` with usage blocked; no new hosted workflow was dispatched and no budget setting was changed. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
 - The USGS sample produced 9 transcript segments, 42 word timings, 4 scene intervals, and three rendered candidates; the selected 4.33-second output passed media validation and visual spot checks, while remaining unauthorized for campaign use.

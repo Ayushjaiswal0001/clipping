@@ -13,7 +13,7 @@ The latest recorded successful hosted run is CI run `46038844179` for `cde7c7c`;
 | `ci.yml` | Push, pull request, manual | Locked dependencies, tests, Ruff, FFmpeg setup | `contents: read`; no production secrets |
 | `campaign-discovery.yml` | Daily schedule or manual | Turso probe, public campaign refresh, expiry monitor | Requires Turso secrets; never joins, submits, or publishes |
 | `analytics-report.yml` | Daily schedule or manual | Report verified stored metrics | Requires Turso secrets; no Meta Insights request |
-| `operations-recovery.yml` | Every six hours or manual | Recover stale jobs, clean runner-local partial files | Requires Turso secrets; does not delete remote media |
+| `operations-recovery.yml` | Every six hours or manual | Recover stale jobs and clean runner-local partial files; a separate `workflow_dispatch` worker job can execute one queued transcription when `run_transcription_worker=true` | Worker input defaults false; it requires Turso and private R2 secrets, uses only the registered transcription handler, and leaves publishing/submission disabled |
 | `turso-smoke.yml` | Manual | Durable read/write probe | Requires Turso secrets; writes a probe record |
 | `submission-deadlines.yml` | Manual only | List urgent submission tasks | Does not submit; no cron because cron cannot meet 30 minutes reliably |
 | `media-pipeline-smoke.yml` | Manual | Synthetic ingestion, candidate, render, validation tests | No user media or production secrets |
@@ -23,7 +23,7 @@ Scheduled discovery, analytics, and recovery jobs have a job-level guard. They r
 
 Concurrency is configured for CI by workflow/ref, with cancellation of superseded runs enabled. Campaign discovery, analytics, operations recovery, Turso smoke, and the submission deadline monitor each use a fixed workflow-specific concurrency group and do not cancel an in-progress run. The media-pipeline smoke and publishing dry-run workflows declare no concurrency group. No workflow was dispatched during this verification. The implementation commit includes GitHub's documented `[skip ci]` marker while runner allowance is unknown; GitHub documents that marker for push and pull-request events in [Skip workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs).
 
-The submission deadline monitor remains manual because GitHub schedules can be delayed. There is no scheduled source processing or production render workflow because no persistent media storage or authorized source pipeline is configured.
+The submission deadline monitor remains manual because GitHub schedules can be delayed. The transcription worker is manual-only and defaults off; no scheduled source processing or production render workflow is enabled. Its 360-minute maximum job timeout follows the [GitHub Actions workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes). The current Actions allowance remains blocked, and no hosted worker run was started.
 
 ## Remaining operational limits
 

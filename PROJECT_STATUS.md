@@ -11,7 +11,7 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
 - GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated identity and push permission were verified as that account. The worker implementation commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd` was pushed normally; a subsequent fetch and authenticated commit API both verified it on `main`. No force-push was used.
-- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty. The latest hosted run observed, Operations recovery `46237424369`, was skipped by its guard with no job steps.
+- All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty. The existing operations workflow now has a manual transcription-worker input that defaults false and requires Turso/R2 secrets; it has not been dispatched. The latest hosted run observed, Operations recovery `46237424369`, was skipped by its guard with no job steps.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
 - The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
 - The implementation commits use GitHub's `[skip ci]` marker while Actions usage is blocked. Schedules remain gated because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
@@ -56,11 +56,11 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 ### M8: operations — local partial
 
-Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker now idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. This worker has not been run in a cloud workflow. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
+Jobs, quotas, recovery, reporting, and workflow definitions exist. The local worker now idempotently queues and executes CPU transcription jobs, stores safe retry/dead-letter outcomes, and protects active work from stale recovery. Existing `operations-recovery.yml` includes a separate manual worker job, default-off and secret-gated. It has not been run in the cloud. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
 ### M9: cloud synchronization — source synchronization verified; cloud operations blocked
 
-The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`; Git fetch and authenticated API agreed. All eight workflows remain verified and active. No cloud execution was started because the correct owner's Actions budget was previously verified as exhausted/usage-blocked; the current authenticated billing API call also requires an unavailable `user` scope. Turso and R2 operations remain unverified because their credentials are absent.
+The local job-worker implementation was fast-forwarded to remote `main` in commit `96347f12ef05683f7e2eb6aaaa492c422ed455dd`; Git fetch and authenticated API agreed. A manual-only, opt-in, secret-gated runner job is being added to the existing recovery workflow in this local continuation. No cloud execution was started because the correct owner's Actions budget was previously verified as exhausted/usage-blocked; the current authenticated billing API call also requires an unavailable `user` scope. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 

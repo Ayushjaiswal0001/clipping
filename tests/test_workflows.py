@@ -79,6 +79,38 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertNotIn("schedule:", content)
         self.assertIn("GitHub cron may be delayed", content)
 
+    def test_transcription_worker_is_manual_opt_in_and_cloud_secret_gated(self) -> None:
+        content = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")
+        self.assertRegex(
+            content,
+            r"run_transcription_worker:\s*\n\s+description:.*\n"
+            r"\s+required: true\n\s+default: false\n\s+type: boolean",
+        )
+        self.assertRegex(
+            content,
+            r"transcription-worker:\s*\n\s+if:.*github\.event_name == 'workflow_dispatch'"
+            r"\s*&&\s*inputs\.run_transcription_worker",
+        )
+        self.assertIn("CLIPFORGE_MEDIA_STORAGE_BACKEND: r2", content)
+        for secret in (
+            "TURSO_DATABASE_URL",
+            "TURSO_AUTH_TOKEN",
+            "CLIPFORGE_S3_ENDPOINT_URL",
+            "CLIPFORGE_S3_BUCKET",
+            "CLIPFORGE_S3_ACCESS_KEY_ID",
+            "CLIPFORGE_S3_SECRET_ACCESS_KEY",
+        ):
+            with self.subTest(secret=secret):
+                self.assertIn(f"secrets.{secret}", content)
+        self.assertIn("uv sync --locked --extra dev --extra processing --extra storage", content)
+        self.assertIn("sudo apt-get install --yes ffmpeg", content)
+        self.assertIn("uv run --locked clipforge setup", content)
+        self.assertIn("uv run --locked clipforge jobs work", content)
+        self.assertIn("timeout-minutes: 360", content)
+        self.assertIn('CLIPFORGE_PUBLISHING_ENABLED: "false"', content)
+        self.assertIn('CLIPFORGE_SUBMISSION_ENABLED: "false"', content)
+        self.assertIn("persist-credentials: false", content)
+
 
 if __name__ == "__main__":
     unittest.main()
