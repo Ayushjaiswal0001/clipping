@@ -17,6 +17,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 - Tightened publishing and submission preparation to reject campaigns without an explicitly recorded Instagram platform allowance.
 - Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
 - Verified the owner-scoped GitHub Free allowance (`$12` included compute, `$0.01` used before short runs) and ran hosted CI, synthetic-media, and disabled-publishing dry-run workflows. CI passed 110 tests; the media suite passed 19 integration tests; the dry-run log confirms no Instagram API request. Actions remains `$0` billed, and the `$0` budget continues to block billable overage.
+- Reconciled the workflow inventory with the verified included-runner evidence, current safe workflow run IDs, and the owner-scoped empty Actions secret/variable lists.
 - Replaced the queue's claim-only CLI with an allowlisted one-job CPU transcription worker, stable enqueue idempotency, safe bounded failure/dead-letter results, and stale recovery that respects active worker locks.
 - Added a manual-only, opt-in transcription worker job to the existing recovery workflow. It defaults off, validates Turso and private R2 secrets, uses locked CPU/storage dependencies and FFmpeg, and keeps publishing and submissions disabled.
 
