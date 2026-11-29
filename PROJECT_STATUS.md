@@ -10,16 +10,16 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- Authenticated as the correct owner account with admin and push permission. At synchronization start, remote main at cde7c7c was fetched and verified as an ancestor of local main with zero remote-only commits.
-- Implementation commit 59e98cef7c7c57f0c322fa9d82bf755a9e3729d4 was pushed by fast-forward. Readiness documentation commit 0ebf5104a0d3fc79ccbcf059c86a523969d06932 was then pushed by fast-forward; post-push Git fetch and authenticated GitHub API checks both returned that SHA. No force-push was used.
+- GitHub access is restricted to `Ayushjaiswal0001`. The configured fetch and push URLs are both `https://github.com/Ayushjaiswal0001/clipping.git`; authenticated API identity was verified as that account, while unauthenticated access returned 404 for this private repository. At the latest pre-continuation fetch, remote `main` was `3603131f3606d38aeae6c8ed80ca56a3ba7e7afd`, an ancestor of local `main`; new local commits are being synchronized only after a fresh ancestry and push-permission check. No force-push is permitted.
+- Earlier fast-forward pushes `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4` and `0ebf5104a0d3fc79ccbcf059c86a523969d06932` remain in history. The current reliability implementation commit is local `f7f387f` pending the next verified push.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
-- The owner billing endpoint requires OAuth scope user; the current token has gist, read:org, repo, and workflow. Remaining hosted minutes are unknown. No new hosted run was started. Branch-protection inspection returned HTTP 403.
-- The implementation commit includes GitHub’s documented [skip ci] marker to avoid starting a private hosted runner while its allowance is unknown. Schedules remain gated because CLIPFORGE_AUTOMATION_ENABLED is not configured.
+- The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
+- The implementation commits use GitHub's `[skip ci]` marker while Actions usage is blocked. Schedules remain gated because `CLIPFORGE_AUTOMATION_ENABLED` is not configured.
 
 ## Verification completed locally
 
-- 96 unit and integration tests passed.
+- 99 unit and integration tests passed, including concurrent quota and queue-claim tests and render-cache recovery.
 - Ruff lint and format checks, uv lock --check, Python compileall, and git diff --check passed.
 - pip-audit of the all-extras locked dependency export reported no known vulnerabilities.
 - High-confidence credential-pattern scan was clean.
@@ -35,21 +35,21 @@ Typed configuration, SQLite, Turso driver integration, migrations, CLI health, r
 ### M2: campaign intelligence — partial
 
 - Read-only Content Rewards discovery supports the current public card labels View, Show, and Preview. It safely avoids assigning reward values from shared multi-campaign containers.
-- The latest public listing stored 74 records; the local database contains 75 campaigns. All 75 remain eligibility UNKNOWN and zero have a profitability score. The evidence table currently contains 44 OBSERVED and 46 UNKNOWN facts.
-- Public details were refreshed for the two previously tracked campaigns. Eligibility, accepting status, payout terms, budget, and campaign rights remain incomplete. Both stay UNRANKED.
+- A 29 November read-only refresh returned 73 public cards. The snapshot exposed zero payout rates or allowed-platform values; all 73 remain `UNKNOWN`, none is scored, and no campaign-specific payout evidence was observed. See [the dated evidence snapshot](docs/campaign-review-2026-11-29.md).
+- Current Creator Terms confirm general fee and payout mechanics; campaign rates, caps, budget, exact requirements, account eligibility and payout reliability remain campaign-specific and unverified. All campaigns stay `UNRANKED`.
 - No campaign was joined and no content was submitted.
 
 ### M3: source ingestion — local partial
 
-Hashing, metadata, rights records, deduplication, quotas, and local recovery are tested. A 20.05-second excerpt from an official USGS item page marked Public Domain was ingested for internal QA with rights PENDING. No live cloud ingestion was possible.
+Hashing, metadata, rights records, deduplication, quotas, and local recovery are tested. The 20.05-second USGS excerpt remains `PENDING`. A separate full Sintel source was authorized for commercial copyright reuse under Blender Foundation's CC BY 3.0 terms with attribution; its local source hash and provenance are recorded in [the 29 November media report](docs/real-media-verification-2026-11-29.md). No live cloud ingestion was possible.
 
 ### M4: AI clipping — local partial
 
-CPU faster-whisper small INT8 produced 9 English segments and 42 word timings from the USGS excerpt. Scene detection found 4 intervals. Three candidate/render outputs were checked; the heuristic READY label is not editorial, rights, or campaign approval. One short single-speaker clip was selected for crop/subtitle inspection; two others were rejected in visual review for a speaker change or an end-card transition.
+CPU faster-whisper small INT8 produced 9 English segments and 42 word timings from the USGS excerpt. On Sintel it produced 11 English segments and 60 word timestamps; scene detection found 90 intervals and silence detection found 130 intervals totaling 193.101 seconds. Default 15–60-second candidate generation yielded none, while the 2–15-second QA window yielded five heuristic `READY` candidates. Three outputs were retained after rendering, integrity, subtitle, crop, audio and synchronization checks. The static center crop is visually mixed on this widescreen source and does not provide automatic editorial approval.
 
 ### M5: rendering — local partial
 
-The selected 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2,966,507 bytes. Validation passed, mean volume was -19.1 dBFS, black-frame duration was 0, and audio/video stream durations differed by about 0.013 seconds. Frames showed the face centered and subtitles readable in the lower safe area. Rights remain PENDING; publishing_ready is false. See [29 November media verification](docs/real-media-verification-2026-11-29.md). The earlier NASA results and their PENDING rights status remain in [the 28 November report](docs/real-media-verification-2026-11-28.md).
+The selected USGS 4.33-second sample rendered as 1080×1920, 30 FPS H.264/AAC, 2,966,507 bytes. Its rights remain `PENDING`, and `publishing_ready=false`. Three separate Sintel outputs passed technical validation at 1080×1920/30 FPS H.264/AAC, with zero detected black frames and 13 ms audio/video duration differences. All three hashes match their database records and each has an attribution sidecar. The license permits commercial source reuse with attribution, but these internal outputs have not been posted and still need campaign-specific clearance. The earlier NASA results and their `PENDING` rights status remain in [the 28 November report](docs/real-media-verification-2026-11-28.md).
 
 ### M6–M7: publishing and submissions — disabled/manual
 
@@ -59,17 +59,17 @@ Meta app/account authorization is absent. Publishing remains disabled. Campaign 
 
 Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent remote database or object bucket is configured; cross-workflow state persistence has not been demonstrated.
 
-### M9: cloud synchronization — implementation pushed, operations blocked
+### M9: cloud synchronization — source synchronization in progress; cloud operations blocked
 
-The implementation is on remote main at 59e98ce. All eight remote workflows are visible and active. No new cloud execution was started because runner allowance is unknown. Turso and R2 operations remain unverified.
+The storage and workflow implementation is in the existing remote history; all eight workflows were previously inspected. Current local reliability fixes are awaiting ancestry-checked synchronization. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 
-Remote database transactions/recovery, real object upload/download across workflows, hosted workflow execution under a verified zero-charge allowance, campaign eligibility/payout evidence, owner-authorized media use, and Meta account verification remain open.
+Remote database transactions/recovery, real object upload/download across workflows, hosted workflow execution under a verified zero-charge allowance, campaign eligibility/payout evidence, campaign-specific use approval, and Meta account verification remain open. Sintel's source copyright is authorized with attribution; its clip outputs have not been cleared for any campaign.
 
 ## External blockers
 
-1. GitHub Actions remaining minutes and overage controls; the billing API requires the missing user OAuth scope.
+1. GitHub Actions budget: the correct owner's budget page shows `$0.00` budget, `$0.00` spent, 100% used, and **Usage blocked**. The billing API requires the missing user OAuth scope, so included-minute balance remains unavailable.
 2. Turso database URL/token and a successful remote migration/read/write/reconnect test.
 3. A private Standard R2 bucket and scoped credentials, with spend controls, followed by live integrity and cross-workflow recovery checks.
 4. Owner verification of campaign eligibility, payout terms, creator/account requirements, and source rights.

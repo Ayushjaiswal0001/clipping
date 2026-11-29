@@ -13,6 +13,8 @@
 
 Dates are stored as UTC ISO strings where application code writes them. Foreign keys are enabled by the connection factory. Unique keys provide dedupe for campaign provider IDs, media hashes, jobs, posts and ledger identities where applicable.
 
+Quota event writes and queue claims use `BEGIN IMMEDIATE` so concurrent local workers serialize the read-then-write capacity check. Failure, stale-job recovery, and render/transcription locks also guard their state transitions. Concurrent quota and queue-claim tests pass on SQLite. These transaction and recovery guarantees have not been exercised against Turso in this environment.
+
 ## Remote Turso setup
 
 The current official [Python Quickstart](https://docs.turso.tech/sdk/python/quickstart) recommends `turso_serverless` for direct remote database access from stateless/serverless jobs and documents the same URL/token environment variables used here. The repository code is wired to that DB-API driver. Only SQLite has been verified against a live database because there is no Turso account/database credential in this environment.

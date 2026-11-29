@@ -34,3 +34,32 @@ The selected output is in ignored local data at .data/pexels_qa/media/renders/57
 The 4.28-second exploratory render had 0.267 seconds of detected black frames. The 6.90-second exploratory render had no detected black frames but included the source end card. All three were pipeline outputs; only the 4.33-second one was selected for this visual QA. These samples are short and not cleared for campaign use. No independent human transcription or editorial review was performed.
 
 No NASA records or earlier measurements were changed.
+
+## Authorized Blender Foundation source: Sintel
+
+The Blender Foundation's [Durian sharing page](https://durian.blender.org/sharing/) states that Sintel is licensed under CC BY 3.0 and allows commercial reuse with proper attribution. For an excerpt, it specifies `© copyright Blender Foundation | durian.blender.org`. Blender excludes its site logos, trademarks, and material that was not made by the Durian project. The [official download page](https://durian.blender.org/download/) links the source-hosted 1024×436 H.264/AAC mirror used for this QA run. No identifiable real people appear in this animated film.
+
+The full 888.064-second source is stored only under ignored `.data/real_media_qa/` and has SHA-256 `1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8` (129,241,752 bytes). A separate local QA database and media root were used. The source record is `AUTHORIZED` for the copyright permission granted by CC BY 3.0; its evidence names the required attribution and exclusions. That source-level flag does not establish campaign-specific terms, account eligibility, or approval to post. An attribution sidecar accompanies every retained test clip, and no clip was published or submitted.
+
+### M3–M4 measurements
+
+- Ingested source: 1024×436 H.264 video, six-channel 48 kHz AAC audio, 888.064 seconds, 129,241,752 bytes; SHA-256 matches the downloaded file.
+- faster-whisper small, CPU INT8, four threads: English, 11 transcript segments and 60 word timestamps. The film contains long stretches without dialogue; the transcript is sparse.
+- FFmpeg scene detection at threshold 0.35 found 90 intervals. Silence detection found 130 intervals totaling 193.101 seconds.
+- Default 15–60-second candidate generation produced no clips. A QA-only 2–15-second window produced five heuristic `READY` candidates; `READY` is not editorial or campaign approval.
+
+### M5 retained outputs
+
+All three retained outputs validate as 1080×1920, 30 FPS H.264/AAC with burned-in captions. Their audio and video streams start together; their duration difference is 0.013333 seconds. All passed black-frame validation with zero detected black frames. The listed SHA-256 values were rechecked against the stored files and database records.
+
+| Candidate | Source interval | Duration | Score | Bytes | Mean volume | SHA-256 |
+|---|---:|---:|---:|---:|---:|---|
+| `71ba66de-c0df-49b1-884f-43c908f97599` | 117.68–122.86 s | 5.180 s | 68.55 | 1,720,047 | -23.8 dBFS | `948f5a08844573a47a4c10704d8225f90db3dcce2cf2f6148d497193e32e27d7` |
+| `965646ea-0c98-478b-a4cd-93303d812030` | 127.34–131.22 s | 3.880 s | 68.05 | 823,182 | -24.1 dBFS | `7b530487c12f85e16c7985b9375b870999dc178e87a2a38d0a0dd5e3c3b57cf4` |
+| `b829e5f2-c495-426e-ac0b-c4be548e7ac5` | 207.98–211.70 s | 3.733 s | 69.30 | 1,072,092 | -22.8 dBFS | `dd560cdec823e74cc9486d6853111fd9118004dd58014a01f71884c486178fe8` |
+
+Frames were visually checked at sampled caption times. The burned-in text matched the stored transcript at those samples and stayed in the lower caption area. The 117.68-second excerpt is an extreme face close-up; the 127.34-second shot leaves the character small and to the right; the 207.98-second excerpt keeps the character and dragon in frame and is the strongest crop of the three. This exposes the current static center-crop limitation on wide 2.35:1 footage. These are pipeline QA outputs, not editorially approved campaign assets. The attribution sidecar must accompany any later reuse in a manner that meets CC BY 3.0 attribution requirements.
+
+One 11.64-second alternative was correctly rejected because validation detected more than one second of black video. A separate technically valid alternative was removed after visual review found the speaker mostly outside the center crop. These checks remain in the isolated QA database; neither was retained as an output.
+
+The pre-existing NASA and USGS records remain `PENDING`; this new Blender source did not change their rights status or measurements.

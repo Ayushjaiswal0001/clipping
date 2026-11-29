@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The implementation was fast-forward pushed to private remote `main` as `59e98cef7c7c57f0c322fa9d82bf755a9e3729d4`; this entry records the related documentation follow-up.
+All notable project changes are recorded here. Existing implementation and documentation commits were fast-forward pushed to the private remote. The 29 November reliability and verification continuation is being recorded and synchronized with fast-forward-only pushes; see the execution log for verified hashes.
 
 ## Unreleased — 29 November 2026
 
@@ -9,14 +9,18 @@ All notable project changes are recorded here. The implementation was fast-forwa
 - Added atomic local and S3-compatible persistent media storage with SHA-256 and byte-size verification, recovery, namespaced partial cleanup, and migration 006 for storage metadata.
 - Improved public campaign discovery label handling and prevented payout evidence from being attributed to multi-campaign containers.
 - Recorded a local M3–M5 USGS QA run while retaining `PENDING` rights, and preserved the previous NASA results and rights status.
+- Serialized quota consumption and queue claims; guarded job failure and stale recovery updates; added render/transcription locks, render-cache integrity recovery, transcript reuse, and scene-result caching.
+- Added a separate local Sintel M3–M5 run under the Blender Foundation's CC BY 3.0 commercial reuse terms with required attribution. NASA and USGS rights records remain unchanged.
+- Recorded a fresh read-only 73-card campaign snapshot; eligibility and profitability remain unknown where account and campaign payout evidence is missing.
 - Added current cloud blockers, production acceptance evidence, Cloudflare R2 pricing notes, and owner setup actions.
 
 ### Verification
 
-- 96 tests passed; Ruff lint/format, `uv lock --check`, compileall, `git diff --check`, and the all-extras `pip-audit` passed.
-- GitHub access was restored for the repository owner; the 10 local commits were confirmed as descendants of remote `main`, then pushed without force. Live Turso and R2 operations remain unverified.
-- No new hosted workflow was dispatched because the billing allowance could not be read. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
+- 99 tests passed, including concurrent quota/claim checks; Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. Re-exported all extras and dependency groups from the lock (excluding the editable project itself); `pip-audit` reported no known vulnerabilities against either OSV or PyPI. No dependency changed in this continuation.
+- GitHub access is verified only for `Ayushjaiswal0001`. Prior implementation and readiness commits are on remote `main`; the additional reliability changes are handled through ancestry-checked fast-forward pushes. Live Turso and R2 operations remain unverified.
+- The correct owner's Actions budget is `$0.00` with usage blocked; no new hosted workflow was dispatched and no budget setting was changed. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
 - The USGS sample produced 9 transcript segments, 42 word timings, 4 scene intervals, and three rendered candidates; the selected 4.33-second output passed media validation and visual spot checks, while remaining unauthorized for campaign use.
+- Sintel produced 11 English segments, 60 word timings, 90 scenes, 130 silence intervals (193.101 seconds), and three retained verified outputs. All were 1080×1920/30 FPS H.264/AAC with 13 ms audio/video duration difference, burned-in captions, matching stored hashes, zero detected black frames, and attribution sidecars. Static center-crop quality is mixed and campaign clearance remains unknown.
 
 ## Unreleased — 27 November 2026
 

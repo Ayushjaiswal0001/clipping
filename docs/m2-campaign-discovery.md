@@ -30,11 +30,11 @@ Profitability uses the configured components for reward potential (30%), eligibi
 
 Expiry is set only from an observed exact deadline with its timezone. Relative text such as “launched two weeks ago” does not produce a synthetic expiry. `campaigns monitor` updates lifecycle only from stored verified deadlines.
 
-## Two current public campaigns
+## 27 November tracked campaign examples
 
 The direct public-page facts and unresolved fields are in [the dated review](campaign-review-2026-11-27.md). On the same day a live `clipforge campaigns refresh` again discovered both IDs but left each `UNKNOWN`. The static adapter did not extract their rendered platform rates, status, budget, or requirement counts.
 
-Current adapter-missing fields for each campaign are:
+At that snapshot the adapter-missing fields for each campaign were:
 
 - **Eligibility and status:** `accepting_clips`, `allowed_platforms`, `campaign_deadline`, `campaign_expiry_timezone`, `eligible_account_country`, `eligible_creator_requirements`, campaign join state, connected/verified target account, account type, creator age attestation, source rights, and campaign-rule compliance.
 - **Reward:** `reward_type`, `platform_rewards`, ISO `currency_code`, campaign-specific creator fee, eligible view definition, viewer/account-country applicability, and expected eligible views.
@@ -59,3 +59,7 @@ uv run --locked clipforge campaigns monitor
 The test suite covers duplicate discovery, rediscovery preservation, incomplete detail evidence, unknown eligibility and profitability, expired verified deadlines, provider failures, redirect/API-path blocking, database rollback/recovery, idempotent manual submission tasks, and malformed responses.
 
 The public page's rendered fields are not currently retrievable by the static HTTP adapter under the allowed request boundary. No officially documented Content Rewards campaign API was verified. Until the provider documents or authorizes an access method, the adapter intentionally preserves unknowns instead of using private endpoints or reverse-engineered browser calls.
+
+## 29 November public listing recheck
+
+The current read-only adapter returned 73 public cards. None exposed an actual rate or allowed-platform value; the isolated snapshot contains 73 `UNKNOWN` eligibility results, zero profitability scores, and zero observed campaign reward facts. See [the dated campaign evidence snapshot](campaign-review-2026-11-29.md). This count is a point-in-time public listing result, not an account eligibility finding. No campaign was joined or applied to.

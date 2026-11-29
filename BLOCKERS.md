@@ -4,9 +4,9 @@ Current state as of 29 November 2026. Do not commit credentials.
 
 ## GitHub Actions allowance
 
-GitHub access is restored for the correct owner account. The repository is private, the account has push permission, and the implementation commit was pushed by fast-forward. All eight workflows are active; repo Actions secrets and variables are empty.
+GitHub access is restricted to `Ayushjaiswal0001`; the remote is `https://github.com/Ayushjaiswal0001/clipping.git`. Authenticated API identity is verified separately from unauthenticated access (the latter returns 404 for the private repository). All eight workflows were inspected previously; repo Actions secrets and variables are empty.
 
-The Actions billing endpoint returns 404 and advertises the required OAuth scope user. The current token scopes are gist, read:org, repo, and workflow. Remaining included minutes and overage controls are therefore unknown. No hosted workflow was dispatched. The implementation push used GitHub’s documented skip-ci commit marker; no scheduled workflow body runs without CLIPFORGE_AUTOMATION_ENABLED=true. Branch-protection inspection returned HTTP 403, so protection requirements remain unverified.
+The correct owner's Actions budget page shows a `$0.00` budget, `$0.00` spent, 100% of budget limit used, and **Usage blocked**. The billing API still returns 404 and advertises OAuth scope `user`; therefore the separate included-minute balance is not visible. No Actions budget setting was changed and no hosted workflow was dispatched. Commits use GitHub's documented skip-ci marker while usage is blocked; scheduled workflow bodies remain gated by `CLIPFORGE_AUTOMATION_ENABLED=true`. Branch-protection inspection returned HTTP 403, so protection requirements remain unverified.
 
 ## Turso
 
@@ -20,9 +20,9 @@ Cloudflare R2 currently includes 10 GB-month Standard storage, 1 million Class A
 
 ## Campaign eligibility and rights
 
-Public discovery and detail reads do not prove account-specific eligibility or campaign payout. The local database has 75 records; all remain UNKNOWN and none has a profitability score. No campaign was joined and no content was submitted.
+The 29 November public listing recheck returned 73 cards, no visible campaign rates or accepted-platform values, 73 `UNKNOWN` eligibility results, zero scores, and no observed campaign reward facts in the isolated snapshot. Account-specific eligibility and campaign-specific earnings remain unknown. See [the dated campaign evidence](docs/campaign-review-2026-11-29.md). No campaign was joined or applied to and no content was submitted.
 
-The NASA and USGS media records remain rights PENDING for ClipForge publishing. The USGS item page labels the file Public Domain for copyright purposes, but this QA run did not establish releases, endorsement rights, or campaign-specific clearance.
+NASA and USGS records remain rights `PENDING`. Sintel is separately authorized for commercial copyright reuse under CC BY 3.0 when attribution and exclusions are honored. That does not establish that any campaign accepts the footage or its outputs. Three local QA clips have attribution sidecars; none was posted or submitted.
 
 ## Meta authorization
 
