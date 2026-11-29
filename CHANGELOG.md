@@ -1,6 +1,6 @@
 # Changelog
 
-All notable project changes are recorded here. The 29 November reliability and editorial/platform safety implementation were pushed by fast-forward to the private remote; see the execution log for verified hashes. These acceptance records are synchronized separately with the same fast-forward-only policy.
+All notable project changes are recorded here. The 29 November reliability and editorial/platform safety implementation and its acceptance records were pushed by fast-forward to the private remote; see the execution log for verified hashes. Final log checkpoint synchronization remains fast-forward only.
 
 ## Unreleased — 29 November 2026
 
@@ -20,7 +20,7 @@ All notable project changes are recorded here. The 29 November reliability and e
 ### Verification
 
 - 104 tests passed, including concurrent quota/claim checks, explicit editorial approval, accepted-platform enforcement and the composed end-to-end case; Ruff lint/format, `uv lock --check`, compileall, and `git diff --check` passed. The locked all-extras/all-groups third-party dependency audit reported no known vulnerabilities against OSV or PyPI. No dependency changed in this continuation.
-- GitHub access is verified only for `Ayushjaiswal0001`. The editorial/platform safety implementation is on remote `main` at `fdc7c49f06da6cd11356f50fd17a547814ffde01`; subsequent record changes are pushed only after fast-forward ancestry checks. Live Turso and R2 operations remain unverified.
+- GitHub access is verified only for `Ayushjaiswal0001`. The editorial/platform safety implementation and acceptance records are on remote `main`; latest verified checkpoint when this entry was updated is `44a43672273c4627bf7cc2a7c2321db1130adcb9`. Live Turso and R2 operations remain unverified.
 - The correct owner's Actions budget is `$0.00` with usage blocked; no new hosted workflow was dispatched and no budget setting was changed. Publishing remains disabled, campaign submissions remain manual, and no campaign was joined or submitted.
 - The USGS sample produced 9 transcript segments, 42 word timings, 4 scene intervals, and three rendered candidates; the selected 4.33-second output passed media validation and visual spot checks, while remaining unauthorized for campaign use.
 - Sintel produced 11 English segments, 60 word timings, 90 scenes, 130 silence intervals (193.101 seconds), and three retained verified outputs. All were 1080×1920/30 FPS H.264/AAC with 13 ms audio/video duration difference, burned-in captions, matching stored hashes, zero detected black frames, and attribution sidecars. Static center-crop quality is mixed and campaign clearance remains unknown.

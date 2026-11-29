@@ -1,6 +1,6 @@
 # Next owner actions
 
-ClipForge remains **not production ready**. As of 29 November 2026, source synchronization is verified at `fdc7c49f06da6cd11356f50fd17a547814ffde01`. The GitHub Actions budget page for `Ayushjaiswal0001` shows `$0.00` budget, `$0.00` spent, 100% used and **Usage blocked**. Turso and object-storage credentials are absent; Meta authorization and campaign-specific eligibility are unverified.
+ClipForge remains **not production ready**. As of 29 November 2026, the latest recorded source synchronization checkpoint is `44a43672273c4627bf7cc2a7c2321db1130adcb9`. The GitHub Actions budget page for `Ayushjaiswal0001` shows `$0.00` budget, `$0.00` spent, 100% used and **Usage blocked**. Turso and object-storage credentials are absent; Meta authorization and campaign-specific eligibility are unverified.
 
 1. **Keep hosted Actions idle while usage is blocked.** No workflow has been dispatched to attempt a workaround. If the owner later verifies an included zero-charge allowance and overage controls, run only the safe smoke workflows and inspect their logs. Do not raise the budget or enable paid overages as part of this work.
 2. **Configure Turso only under a zero-cost account allowance.** Store `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as repository secrets; then run `turso-smoke.yml` to verify migrations, durable read/write, transaction, reconnect and a state marker across separate workflow executions. Scheduled automation remains disabled.

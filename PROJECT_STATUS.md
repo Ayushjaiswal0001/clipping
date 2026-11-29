@@ -10,7 +10,7 @@ Evidence: [autonomous execution log](docs/AUTONOMOUS_EXECUTION_LOG.md), [product
 ## Repository and GitHub
 
 - Remote: https://github.com/Ayushjaiswal0001/clipping (private, default branch main).
-- GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; the authenticated API identity was verified as that account. Latest verified remote `main` is `fdc7c49f06da6cd11356f50fd17a547814ffde01`, independently confirmed by `git fetch` and the authenticated commit API. Pushes were fast-forward only; no other account or force-push was used.
+- GitHub access is restricted to `Ayushjaiswal0001`. Both configured remote URLs are `https://github.com/Ayushjaiswal0001/clipping.git`; the authenticated API identity was verified as that account. Latest verified remote `main` at the time of this status checkpoint is `44a43672273c4627bf7cc2a7c2321db1130adcb9`, independently confirmed by `git fetch` and the authenticated commit API. Pushes were fast-forward only; no other account or force-push was used.
 - All eight workflows are active, actions are enabled, permissions are contents:read, and external actions are pinned to full SHAs. Repository Actions secrets and variables are empty.
 - Latest recorded successful hosted run is CI 46038844179 on cde7c7c: 65 tests passed in 10.992 seconds and all job steps passed. The remaining six listed runs were skipped by guards.
 - The correct `Ayushjaiswal0001` account's Actions budget shows `$0.00` budget, `$0.00` spent, 100% of the limit used, and **Usage blocked**. The billing API requires the unavailable `user` OAuth scope, so the included-minute balance was not surfaced separately. No workflow was dispatched and no budget setting was changed. Branch-protection inspection returned HTTP 403.
@@ -60,7 +60,7 @@ Jobs, quotas, recovery, reporting, and workflow definitions exist. No persistent
 
 ### M9: cloud synchronization — source synchronization verified; cloud operations blocked
 
-The reliability and editorial/platform safety implementation are on remote `main` at `fdc7c49f06da6cd11356f50fd17a547814ffde01`; all eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
+The reliability and editorial/platform safety implementation are on remote `main`; the latest verified synchronization checkpoint is `44a43672273c4627bf7cc2a7c2321db1130adcb9`. All eight workflows were previously inspected. No new cloud execution was started because the correct owner's Actions budget is exhausted and usage is blocked. Turso and R2 operations remain unverified because their credentials are absent.
 
 ### M10: production acceptance — blocked
 

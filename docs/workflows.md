@@ -2,7 +2,7 @@
 
 ## Verified remote state
 
-The private repository is restricted to the correct owner account, `Ayushjaiswal0001`, and Actions are enabled with all eight workflows active. Latest verified remote `main` at this review is `fdc7c49f06da6cd11356f50fd17a547814ffde01`. Every workflow grants only `contents: read`, external actions are pinned to full commit SHAs, and every checkout sets `persist-credentials: false`.
+The private repository is restricted to the correct owner account, `Ayushjaiswal0001`, and Actions are enabled with all eight workflows active. Latest verified remote `main` at this review is `44a43672273c4627bf7cc2a7c2321db1130adcb9`. Every workflow grants only `contents: read`, external actions are pinned to full commit SHAs, and every checkout sets `persist-credentials: false`.
 
 The latest recorded successful hosted run is CI run `46038844179` for `cde7c7c`; its logs show 65 tests passed in 10.992 seconds and all steps succeeded. Six other runs in the inspected history were skipped by guards. The correct owner's Actions budget page now shows `$0.00` budget, `$0.00` spent, 100% used, and **Usage blocked**. The billing endpoint still requires unavailable OAuth `user` scope to surface included minutes. No new workflow was dispatched and no budget setting was changed. The account Actions secret and variable lists are empty. Branch protection could not be inspected (HTTP 403).
 
