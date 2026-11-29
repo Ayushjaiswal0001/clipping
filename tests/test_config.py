@@ -35,6 +35,36 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(ConfigurationError):
             Settings.from_env({"CLIPFORGE_DAILY_REEL_LIMIT": "4"})
 
+    def test_r2_settings_require_complete_https_configuration_and_hide_secrets(self) -> None:
+        with self.assertRaises(ConfigurationError):
+            Settings.from_env({"CLIPFORGE_MEDIA_STORAGE_BACKEND": "r2"})
+        settings = Settings.from_env(
+            {
+                "CLIPFORGE_MEDIA_STORAGE_BACKEND": "r2",
+                "CLIPFORGE_S3_ENDPOINT_URL": "https://account.r2.cloudflarestorage.com",
+                "CLIPFORGE_S3_BUCKET": "clipforge-media",
+                "CLIPFORGE_S3_ACCESS_KEY_ID": "access-key-not-for-output",
+                "CLIPFORGE_S3_SECRET_ACCESS_KEY": "secret-key-not-for-output",
+            }
+        )
+        self.assertEqual(settings.media_storage_backend, "r2")
+        self.assertNotIn("access-key-not-for-output", repr(settings))
+        self.assertNotIn("secret-key-not-for-output", repr(settings))
+
+    def test_r2_rejects_insecure_endpoints_and_unselected_credentials(self) -> None:
+        with self.assertRaises(ConfigurationError):
+            Settings.from_env(
+                {
+                    "CLIPFORGE_MEDIA_STORAGE_BACKEND": "r2",
+                    "CLIPFORGE_S3_ENDPOINT_URL": "http://account.r2.cloudflarestorage.com",
+                    "CLIPFORGE_S3_BUCKET": "clipforge-media",
+                    "CLIPFORGE_S3_ACCESS_KEY_ID": "access",
+                    "CLIPFORGE_S3_SECRET_ACCESS_KEY": "secret",
+                }
+            )
+        with self.assertRaises(ConfigurationError):
+            Settings.from_env({"CLIPFORGE_S3_SECRET_ACCESS_KEY": "secret"})
+
 
 if __name__ == "__main__":
     unittest.main()

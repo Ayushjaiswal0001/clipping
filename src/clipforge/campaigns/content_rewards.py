@@ -214,11 +214,26 @@ def _parse_listing(html: str, requested_platform: str) -> list[_CampaignCard]:
         href = node.attrs.get("href") or ""
         match = _CAMPAIGN_PATH.fullmatch(href)
         label = node.attrs.get("aria-label") or ""
-        if match is None or not label.startswith("View "):
+        label_match = re.match(r"(?:view|show|preview)\s+(.+)", label, re.IGNORECASE)
+        if match is None or label_match is None:
             continue
         parent = node.parent
-        card_text = parent.text() if parent else node.text()
-        name = label.removeprefix("View ").strip()
+        campaign_id = match.group(1)
+        parent_ids = (
+            {
+                path_match.group(1)
+                for child in parent.walk()
+                if child.tag == "a"
+                if (path_match := _CAMPAIGN_PATH.fullmatch(child.attrs.get("href") or ""))
+            }
+            if parent
+            else set()
+        )
+        # Some current listing links sit beneath a shared campaign grid. Only
+        # trust nearby card text for reward rates when that subtree has one
+        # distinct campaign ID; otherwise the next campaign's rate can leak in.
+        card_text = parent.text() if parent and parent_ids == {campaign_id} else ""
+        name = label_match.group(1).strip()
         if not name:
             continue
         rate_match = _CPM_RATE.search(card_text)
@@ -228,7 +243,6 @@ def _parse_listing(html: str, requested_platform: str) -> list[_CampaignCard]:
             if rate is not None
             else ("POOL" if re.search(r"\bpool\b", card_text, re.I) else None)
         )
-        campaign_id = match.group(1)
         campaign = CampaignData(
             external_campaign_id=campaign_id,
             name=name,

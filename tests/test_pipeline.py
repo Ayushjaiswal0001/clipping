@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 from clipforge.campaigns.base import AdapterResult, AdapterStatus, CampaignData
 from clipforge.campaigns.discovery import _upsert_campaigns
-from clipforge.cli import _campaign_rank, _parser, main
+from clipforge.cli import _campaign_rank, _parser, _terminal_safe_text, main
 from clipforge.config import Settings
 from clipforge.db import Database
 from clipforge.intelligence import (
@@ -27,7 +28,66 @@ from clipforge.sources import (
     get_source,
     ingest_local_video,
 )
+from clipforge.storage import StorageError, StoredObject
 from clipforge.transcription import load_transcript, transcribe_source
+
+
+class _MemoryObjectStorage:
+    backend = "r2"
+
+    def __init__(self):
+        self.objects = {}
+
+    def put_file(self, source, key, *, content_type=None, metadata=None):
+        content = Path(source).read_bytes()
+        digest = hashlib.sha256(content).hexdigest()
+        existing = self.objects.get(key)
+        if existing and existing["sha256"] != digest:
+            raise StorageError("Refusing to replace a different test object")
+        item = {
+            "content": content,
+            "sha256": digest,
+            "content_type": content_type,
+            "metadata": dict(metadata or {}),
+        }
+        self.objects[key] = item
+        return StoredObject(key, len(content), digest, content_type, dict(metadata or {}))
+
+    def download_file(self, key, destination, *, expected_sha256=None, expected_size=None):
+        item = self.objects.get(key)
+        if item is None:
+            raise StorageError("Missing test object")
+        content = item["content"]
+        digest = hashlib.sha256(content).hexdigest()
+        if expected_sha256 and digest != expected_sha256:
+            raise StorageError("Test object checksum mismatch")
+        if expected_size is not None and len(content) != expected_size:
+            raise StorageError("Test object size mismatch")
+        destination = Path(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        return StoredObject(
+            key,
+            len(content),
+            digest,
+            item["content_type"],
+            item["metadata"],
+        )
+
+    def head(self, key):
+        item = self.objects.get(key)
+        if item is None:
+            return None
+        return StoredObject(
+            key,
+            len(item["content"]),
+            item["sha256"],
+            item["content_type"],
+            item["metadata"],
+        )
+
+    def delete(self, key):
+        self.objects.pop(key, None)
 
 
 class TerminalOutputTests(unittest.TestCase):
@@ -64,6 +124,12 @@ class TerminalOutputTests(unittest.TestCase):
         self.assertNotIn("\x07", rendered)
         self.assertNotIn("\r", rendered)
         self.assertNotIn("\u202e", rendered)
+
+    def test_campaign_names_escape_characters_unsupported_by_terminal_encoding(self):
+        with patch("clipforge.cli.sys.stdout", SimpleNamespace(encoding="cp1252")):
+            rendered = _terminal_safe_text("Campaign � 🚀")
+        self.assertTrue(rendered.isascii())
+        rendered.encode("cp1252")
 
     def test_campaign_ranking_escapes_persisted_terminal_controls(self):
         database = Database(Settings(database_path=self.root / "state.db"))
@@ -213,6 +279,33 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][0], float(source.file_size_bytes))
         self.assertEqual(rows[0][1], "bytes")
+
+    def test_remote_source_is_recovered_after_local_cache_loss(self):
+        remote_storage = _MemoryObjectStorage()
+        asset = ingest_local_video(
+            self.database,
+            self.sample,
+            storage_root=self.storage,
+            authorization_status="AUTHORIZED",
+            authorization_evidence="Synthetic fixture generated locally for tests.",
+            rights_confirmed=True,
+            storage=remote_storage,
+        )
+        self.assertEqual(asset.storage_backend, "r2")
+        self.assertIn(asset.storage_key, remote_storage.objects)
+        asset.storage_path.unlink()
+
+        recovered = get_source(
+            self.database,
+            asset.source_id,
+            storage=remote_storage,
+            storage_root=self.storage,
+        )
+        self.assertTrue(recovered.storage_path.is_file())
+        self.assertEqual(recovered.sha256, asset.sha256)
+        self.assertEqual(
+            hashlib.sha256(recovered.storage_path.read_bytes()).hexdigest(), asset.sha256
+        )
 
     def test_source_storage_limit_blocks_copy_before_it_starts(self):
         connection = self.database.connect()
@@ -421,6 +514,7 @@ class MediaPipelineTests(unittest.TestCase):
             connection.commit()
         finally:
             connection.close()
+        remote_storage = _MemoryObjectStorage()
         rendered = render_candidate(
             self.database,
             "candidate-1",
@@ -428,6 +522,8 @@ class MediaPipelineTests(unittest.TestCase):
             width=270,
             height=480,
             minimum_duration_seconds=2,
+            storage=remote_storage,
+            storage_root=self.storage,
         )
         self.assertTrue(rendered.validation.valid, rendered.validation.errors)
         self.assertEqual((rendered.validation.width, rendered.validation.height), (270, 480))
@@ -435,6 +531,20 @@ class MediaPipelineTests(unittest.TestCase):
         self.assertEqual(rendered.validation.audio_codec, "aac")
         self.assertTrue(rendered.thumbnail_path.is_file())
         self.assertTrue(rendered.publishing_ready)
+        self.assertIn("renders/candidate-1.mp4", remote_storage.objects)
+        rendered.output_path.unlink()
+        recovered = render_candidate(
+            self.database,
+            "candidate-1",
+            output_root=self.root / "renders",
+            width=270,
+            height=480,
+            minimum_duration_seconds=2,
+            storage=remote_storage,
+            storage_root=self.storage,
+        )
+        self.assertTrue(recovered.output_path.is_file())
+        self.assertEqual(recovered.sha256, rendered.sha256)
         frame = subprocess.run(
             [
                 "ffmpeg",
@@ -445,7 +555,7 @@ class MediaPipelineTests(unittest.TestCase):
                 "-ss",
                 "1",
                 "-i",
-                str(rendered.output_path),
+                str(recovered.output_path),
                 "-frames:v",
                 "1",
                 "-f",
@@ -467,10 +577,12 @@ class MediaPipelineTests(unittest.TestCase):
             width=270,
             height=480,
             minimum_duration_seconds=2,
+            storage=remote_storage,
+            storage_root=self.storage,
         )
         self.assertEqual(rendered.asset_id, again.asset_id)
         self.assertTrue(
-            validate_render(rendered.output_path, expected_width=270, expected_height=480).valid
+            validate_render(recovered.output_path, expected_width=270, expected_height=480).valid
         )
 
     def test_render_requires_candidate_quality_gate(self):

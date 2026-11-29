@@ -81,6 +81,26 @@ class CampaignParserTests(unittest.TestCase):
         """
         self.assertEqual(_parse_listing(html, "instagram"), [])
 
+    def test_reads_preview_and_show_labels_without_cross_campaign_rates(self) -> None:
+        html = """
+        <main>
+          <div class="campaign-grid">
+            <a aria-label="Preview First Campaign"
+               href="/c/campaigns/12345678-1234-1234-1234-123456789abc"></a>
+            <a aria-label="Show Second Campaign"
+               href="/c/campaigns/22345678-1234-1234-1234-123456789abc"></a>
+            <div>First Campaign $9.00 /1K</div>
+            <div>Second Campaign $0.50 /1K</div>
+          </div>
+        </main>
+        """
+        cards = _parse_listing(html, "instagram")
+        self.assertEqual(
+            [card.campaign.name for card in cards], ["First Campaign", "Second Campaign"]
+        )
+        self.assertIsNone(cards[0].campaign.reward_rate)
+        self.assertIsNone(cards[1].campaign.reward_rate)
+
     def test_detailed_campaign_fields_and_hidden_requirements(self) -> None:
         html = """
         <script><h1>Fake hidden title</h1>Instagram Per 1K views $99</script>

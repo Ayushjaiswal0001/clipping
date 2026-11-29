@@ -12,6 +12,7 @@ from pathlib import Path
 
 from clipforge.db import Database
 from clipforge.sources import SourceValidationError, get_source
+from clipforge.storage import MediaStorage
 from clipforge.transcription import TranscriptSegment, load_transcript
 
 _TIMESTAMP = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
@@ -56,11 +57,18 @@ def detect_scenes(
     source_id: str,
     *,
     threshold: float = 0.35,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
 ) -> list[tuple[float, float]]:
     """Detect visual changes with FFmpeg's scene filter and persist scene intervals."""
     if not 0 < threshold < 1:
         raise ValueError("threshold must be between 0 and 1")
-    source = get_source(database, source_id)
+    source = get_source(
+        database,
+        source_id,
+        storage=storage,
+        storage_root=storage_root,
+    )
     executable = shutil.which("ffmpeg")
     if executable is None:
         raise SourceValidationError("ffmpeg is required for scene detection")
@@ -252,6 +260,8 @@ def generate_clip_candidates(
     maximum_duration: float = 60,
     preset_name: str = "general",
     speaker_segmentation: str | None = None,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
 ) -> list[ClipCandidate]:
     """Build sentence-aligned transcript windows and score observed features.
 
@@ -260,7 +270,12 @@ def generate_clip_candidates(
     """
     if minimum_duration <= 0 or maximum_duration <= minimum_duration:
         raise ValueError("Clip durations must satisfy 0 < minimum < maximum")
-    source = get_source(database, source_id)
+    source = get_source(
+        database,
+        source_id,
+        storage=storage,
+        storage_root=storage_root,
+    )
     transcript = load_transcript(database, source_id)
     if transcript.status != "COMPLETE" or not transcript.segments:
         raise ValueError("A complete non-empty transcript is required")

@@ -24,6 +24,9 @@ processing = [
 integrations = [
   "cryptography>=50,<51",
 ]
+storage = [
+  "boto3>=1.38,<2",
+]
 
 [project.scripts]
 clipforge = "clipforge.cli:main"

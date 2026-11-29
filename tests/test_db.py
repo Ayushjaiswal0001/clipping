@@ -23,6 +23,7 @@ class DatabaseTests(unittest.TestCase):
                     "003_campaign_evaluation.sql",
                     "004_campaign_evidence_and_deadlines.sql",
                     "005_media_processing_and_operations.sql",
+                    "006_persistent_media_storage.sql",
                 ],
             )
             self.assertEqual(database.migrate(), [])
@@ -34,6 +35,7 @@ class DatabaseTests(unittest.TestCase):
                     "003_campaign_evaluation.sql",
                     "004_campaign_evidence_and_deadlines.sql",
                     "005_media_processing_and_operations.sql",
+                    "006_persistent_media_storage.sql",
                 ],
             )
 
@@ -47,6 +49,12 @@ class DatabaseTests(unittest.TestCase):
                 }
                 campaign_columns = {
                     row[1] for row in connection.execute("PRAGMA table_info(campaigns)")
+                }
+                source_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(ingested_sources)")
+                }
+                rendered_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(rendered_assets)")
                 }
             finally:
                 connection.close()
@@ -77,6 +85,8 @@ class DatabaseTests(unittest.TestCase):
             self.assertIn("expiry_status", campaign_columns)
             self.assertIn("accepting_clips", campaign_columns)
             self.assertTrue({"campaign_evidence", "submission_tasks"}.issubset(tables))
+            self.assertTrue({"storage_backend", "storage_key"}.issubset(source_columns))
+            self.assertTrue({"storage_backend", "storage_key"}.issubset(rendered_columns))
 
     def test_connection_health(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

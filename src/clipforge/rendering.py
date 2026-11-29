@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 import subprocess
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from clipforge.db import Database
 from clipforge.operations import check_quota, record_usage
 from clipforge.sources import get_source
+from clipforge.storage import LocalFilesystemStorage, MediaStorage, StorageError
 from clipforge.transcription import TranscriptSegment, load_transcript
+
+logger = logging.getLogger(__name__)
 
 
 class RenderError(RuntimeError):
@@ -60,6 +64,8 @@ def render_candidate(
     maximum_duration_seconds: float = 60,
     minimum_duration_seconds: float = 0,
     crf: int = 22,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
 ) -> RenderedAsset:
     """Render one reviewed candidate; no publishing or network request is made."""
     if width <= 0 or height <= 0 or fps <= 0:
@@ -87,12 +93,28 @@ def render_candidate(
         if prior is not None:
             existing = connection.execute(
                 "SELECT id, sha256, file_size_bytes, width, height, duration_seconds, "
-                "video_codec, audio_codec, frame_rate, subtitle_burned_in "
+                "video_codec, audio_codec, frame_rate, subtitle_burned_in, "
+                "storage_backend, storage_key "
                 "FROM rendered_assets WHERE render_job_id = ?",
                 (prior[0],),
             ).fetchone()
-            if existing and Path(prior[1]).is_file():
-                output_path = Path(prior[1])
+            output_path = Path(prior[1]).expanduser()
+            if not output_path.is_absolute():
+                base_root = storage_root or Path(output_root).expanduser().parent
+                output_path = Path(base_root) / output_path
+            if existing and not output_path.is_file() and storage is not None and existing[11]:
+                if storage.backend != existing[10]:
+                    raise RenderError("Configured storage backend does not match this render")
+                try:
+                    storage.download_file(
+                        existing[11],
+                        output_path,
+                        expected_sha256=existing[1],
+                        expected_size=existing[2],
+                    )
+                except StorageError as exc:
+                    logger.warning("Stored render could not be recovered: %s", type(exc).__name__)
+            if existing and output_path.is_file():
                 thumbnail = output_path.with_suffix(".jpg")
                 validation = validate_render(
                     output_path,
@@ -110,7 +132,12 @@ def render_candidate(
                     existing[1],
                     existing[2],
                     validation,
-                    get_source(database, row[1]).publishing_ready,
+                    get_source(
+                        database,
+                        row[1],
+                        storage=storage,
+                        storage_root=storage_root,
+                    ).publishing_ready,
                 )
             job_id = prior[0]
             connection.execute(
@@ -131,7 +158,12 @@ def render_candidate(
     finally:
         connection.close()
 
-    source = get_source(database, row[1])
+    source = get_source(
+        database,
+        row[1],
+        storage=storage,
+        storage_root=storage_root,
+    )
     if source.authorization_status == "BLOCKED":
         _finish_render_job(database, job_id, "ACTION_REQUIRED", "RIGHTS_BLOCKED")
         raise RenderError("Rendering is blocked because source rights are blocked")
@@ -246,6 +278,25 @@ def render_candidate(
             ),
             encoding="utf-8",
         )
+        storage_key = f"renders/{candidate_id}.mp4" if storage is not None else None
+        storage_backend = storage.backend if storage is not None else "local"
+        storage_path = str(output_path)
+        if storage is not None and storage_key is not None:
+            try:
+                stored = storage.put_file(
+                    output_path,
+                    storage_key,
+                    content_type="video/mp4",
+                    metadata={"candidate-id": candidate_id, "sha256": digest},
+                )
+            except StorageError as exc:
+                raise RenderError("Rendered media could not be stored and verified") from exc
+            if stored.sha256 != digest or stored.size_bytes != size:
+                raise RenderError("Stored rendered media failed integrity verification")
+            if isinstance(storage, LocalFilesystemStorage):
+                storage_path = str(storage.path_for_key(storage_key))
+            else:
+                storage_path = str(PurePosixPath(storage_key))
         _store_rendered_asset(
             database,
             job_id=job_id,
@@ -254,6 +305,9 @@ def render_candidate(
             digest=digest,
             size=size,
             validation=validation,
+            storage_path=storage_path,
+            storage_backend=storage_backend,
+            storage_key=storage_key,
         )
         record_usage(
             database,
@@ -522,18 +576,21 @@ def _store_rendered_asset(
     digest: str,
     size: int,
     validation: RenderValidation,
+    storage_path: str,
+    storage_backend: str,
+    storage_key: str | None,
 ) -> None:
     connection = database.connect()
     try:
         connection.execute(
             "INSERT INTO rendered_assets (id, render_job_id, storage_path, sha256, "
             "file_size_bytes, width, height, duration_seconds, video_codec, audio_codec, "
-            "frame_rate, subtitle_burned_in, validated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+            "frame_rate, subtitle_burned_in, validated_at, storage_backend, storage_key) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
             (
                 str(uuid.uuid4()),
                 job_id,
-                str(output_path),
+                storage_path,
                 digest,
                 size,
                 validation.width,
@@ -543,12 +600,14 @@ def _store_rendered_asset(
                 validation.audio_codec,
                 validation.frame_rate,
                 datetime.now(UTC).isoformat(timespec="seconds"),
+                storage_backend,
+                storage_key,
             ),
         )
         connection.execute(
             "UPDATE render_jobs SET status = 'SUCCEEDED', output_path = ?, "
             "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (str(output_path), job_id),
+            (storage_path, job_id),
         )
         connection.commit()
     except Exception:

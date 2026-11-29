@@ -13,6 +13,7 @@ from typing import Any
 
 from clipforge.db import Database
 from clipforge.sources import get_source
+from clipforge.storage import MediaStorage
 
 
 class TranscriptionError(RuntimeError):
@@ -87,9 +88,16 @@ def transcribe_source(
     model_cache: Path | None = None,
     cpu_threads: int = 4,
     model_factory: Any | None = None,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
 ) -> TranscriptionResult:
     """Transcribe a local ingested video; all inference runs on CPU in INT8 mode."""
-    source = get_source(database, source_id)
+    source = get_source(
+        database,
+        source_id,
+        storage=storage,
+        storage_root=storage_root,
+    )
     if source.authorization_status == "BLOCKED":
         raise TranscriptionError("Rights are blocked for this source")
     if not source.storage_path.is_file():

@@ -8,11 +8,12 @@ import shutil
 import subprocess
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from clipforge.db import Database
 from clipforge.operations import check_quota, record_usage
+from clipforge.storage import LocalFilesystemStorage, MediaStorage, StorageError
 
 AuthorizationStatus = Literal["PENDING", "AUTHORIZED", "BLOCKED"]
 SUPPORTED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
@@ -35,6 +36,8 @@ class SourceAsset:
     has_audio: bool
     authorization_status: AuthorizationStatus
     authorization_evidence: str | None
+    storage_backend: str = "local"
+    storage_key: str | None = None
 
     @property
     def publishing_ready(self) -> bool:
@@ -51,6 +54,7 @@ def ingest_local_video(
     authorization_status: AuthorizationStatus = "PENDING",
     authorization_evidence: str | None = None,
     rights_confirmed: bool = False,
+    storage: MediaStorage | None = None,
 ) -> SourceAsset:
     """Validate, hash, deduplicate and copy a local user-provided video.
 
@@ -83,48 +87,66 @@ def ingest_local_video(
     try:
         existing = connection.execute(
             "SELECT id, original_name, storage_path, file_size_bytes, duration_seconds, "
-            "width, height, has_audio, authorization_status, authorization_evidence "
+            "width, height, has_audio, authorization_status, authorization_evidence, "
+            "storage_backend, storage_key "
             "FROM ingested_sources WHERE sha256 = ?",
             (digest,),
         ).fetchone()
         if existing is not None:
-            return SourceAsset(
+            return get_source(
+                database,
                 existing[0],
-                digest,
-                existing[1],
-                Path(existing[2]),
-                existing[3],
-                existing[4],
-                existing[5],
-                existing[6],
-                bool(existing[7]),
-                existing[8],
-                existing[9],
+                storage=storage,
+                storage_root=Path(storage_root),
             )
 
         check_quota(database, "source_duration_seconds", float(metadata["duration_seconds"]))
         check_quota(database, "storage_bytes_added", float(size))
         source_id = str(uuid.uuid4())
-        destination_dir = Path(storage_root).expanduser().resolve() / "sources"
-        destination_dir.mkdir(parents=True, exist_ok=True)
-        destination = destination_dir / f"{source_id}{path.suffix.lower()}"
-        temporary = destination.with_suffix(destination.suffix + ".partial")
-        shutil.copyfile(path, temporary)
-        if _sha256(temporary) != digest:
-            temporary.unlink(missing_ok=True)
-            raise SourceValidationError("Copied media failed its checksum verification")
-        temporary.replace(destination)
+        object_key = f"sources/{source_id}{path.suffix.lower()}"
+        selected_storage = storage or LocalFilesystemStorage(Path(storage_root))
+        cache_storage = (
+            selected_storage
+            if selected_storage.backend == "local"
+            else LocalFilesystemStorage(Path(storage_root).expanduser().resolve() / "cache")
+        )
+        destination = cache_storage.path_for_key(object_key)
+        content_type = "video/mp4" if path.suffix.lower() == ".mp4" else "video/*"
+        try:
+            cache_storage.put_file(
+                path,
+                object_key,
+                content_type=content_type,
+                metadata={"source-id": source_id},
+            )
+            if selected_storage.backend != "local":
+                selected_storage.put_file(
+                    destination,
+                    object_key,
+                    content_type=content_type,
+                    metadata={"source-id": source_id},
+                )
+        except StorageError as exc:
+            cache_storage.delete(object_key)
+            raise SourceValidationError(
+                "Media storage failed to verify the ingested source"
+            ) from exc
+        stored_path = (
+            str(destination)
+            if selected_storage.backend == "local"
+            else str(PurePosixPath("cache") / PurePosixPath(object_key))
+        )
         try:
             connection.execute(
                 "INSERT INTO ingested_sources (id, sha256, original_name, storage_path, "
                 "media_type, file_size_bytes, duration_seconds, width, height, "
-                "has_audio, authorization_status, authorization_evidence) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "has_audio, authorization_status, authorization_evidence, storage_backend, "
+                "storage_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     source_id,
                     digest,
                     path.name,
-                    str(destination),
+                    stored_path,
                     "video",
                     size,
                     metadata["duration_seconds"],
@@ -133,12 +155,18 @@ def ingest_local_video(
                     int(metadata["has_audio"]),
                     authorization_status,
                     evidence,
+                    selected_storage.backend,
+                    object_key,
                 ),
             )
             connection.commit()
         except Exception:
             connection.rollback()
-            destination.unlink(missing_ok=True)
+            try:
+                selected_storage.delete(object_key)
+            except StorageError:
+                pass
+            cache_storage.delete(object_key)
             raise
         record_usage(
             database,
@@ -170,6 +198,8 @@ def ingest_local_video(
             metadata["has_audio"],
             authorization_status,
             evidence,
+            selected_storage.backend,
+            object_key,
         )
     finally:
         connection.close()
@@ -203,13 +233,19 @@ def authorize_source(
         connection.close()
 
 
-def get_source(database: Database, source_id: str) -> SourceAsset:
+def get_source(
+    database: Database,
+    source_id: str,
+    *,
+    storage: MediaStorage | None = None,
+    storage_root: Path | None = None,
+) -> SourceAsset:
     connection = database.connect()
     try:
         row = connection.execute(
             "SELECT id, sha256, original_name, storage_path, file_size_bytes, "
             "duration_seconds, width, height, has_audio, authorization_status, "
-            "authorization_evidence "
+            "authorization_evidence, storage_backend, storage_key "
             "FROM ingested_sources WHERE id = ?",
             (source_id,),
         ).fetchone()
@@ -217,18 +253,34 @@ def get_source(database: Database, source_id: str) -> SourceAsset:
         connection.close()
     if row is None:
         raise SourceValidationError("Source was not found")
+    stored_path = Path(row[3]).expanduser()
+    if not stored_path.is_absolute():
+        stored_path = Path(storage_root or Path.cwd()).expanduser() / stored_path
+    if storage is not None and row[12] and not stored_path.is_file():
+        if storage.backend != row[11]:
+            raise SourceValidationError("Configured storage backend does not match this source")
+        try:
+            storage.download_file(
+                row[12],
+                stored_path,
+                expected_sha256=row[1],
+                expected_size=row[4],
+            )
+        except StorageError as exc:
+            raise SourceValidationError("Stored source could not be recovered") from exc
     return SourceAsset(
         row[0],
         row[1],
         row[2],
-        Path(row[3]),
+        stored_path,
         row[4],
         row[5],
         row[6],
         row[7],
         bool(row[8]),
         row[9],
-        row[10],
+        row[11],
+        row[12],
     )
 
 

@@ -37,6 +37,7 @@ from clipforge.operations import (
 )
 from clipforge.rendering import render_candidate, validate_render
 from clipforge.sources import get_source, ingest_local_video
+from clipforge.storage import build_media_storage
 from clipforge.submissions import prepare_campaign_submission
 from clipforge.transcription import transcribe_source
 
@@ -54,7 +55,8 @@ def _terminal_safe_text(value: str) -> str:
             safe.append(escape)
         else:
             safe.append(character)
-    return "".join(safe)
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return "".join(safe).encode(encoding, errors="backslashreplace").decode(encoding)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -192,9 +194,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         database = Database(settings)
+        media_root = settings.database_path.parent / "media"
+        media_storage = build_media_storage(settings, media_root)
         if args.command == "setup":
             applied = database.migrate()
-            media_root = settings.database_path.parent / "media"
             media_root.mkdir(parents=True, exist_ok=True)
             print(
                 "Setup complete; migrations: "
@@ -280,8 +283,13 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
         if args.command == "sources":
             if args.source_command == "add":
-                return _source_add(database, settings, args)
-            source = get_source(database, args.source_id)
+                return _source_add(database, settings, args, media_storage)
+            source = get_source(
+                database,
+                args.source_id,
+                storage=media_storage,
+                storage_root=media_root,
+            )
             print(
                 json.dumps(
                     {
@@ -307,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
                 model_name=args.model,
                 cpu_threads=args.cpu_threads,
                 model_cache=settings.database_path.parent / "models",
+                storage=media_storage,
+                storage_root=media_root,
             )
             print(
                 f"Transcript {result.transcript_id}: {len(result.segments)} segment(s), "
@@ -314,7 +324,13 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.command == "scenes":
-            intervals = detect_scenes(database, args.source_id, threshold=args.threshold)
+            intervals = detect_scenes(
+                database,
+                args.source_id,
+                threshold=args.threshold,
+                storage=media_storage,
+                storage_root=media_root,
+            )
             print(f"Detected {len(intervals)} scene interval(s).")
             for start, end in intervals:
                 print(f"- {start:.3f}–{end:.3f}s")
@@ -326,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
                     args.source_id,
                     minimum_duration=args.minimum_seconds,
                     maximum_duration=args.maximum_seconds,
+                    storage=media_storage,
+                    storage_root=media_root,
                 )
                 for candidate in candidates:
                     print(
@@ -338,7 +356,13 @@ def main(argv: list[str] | None = None) -> int:
             output_root = args.output_dir
             if not output_root.is_absolute():
                 output_root = settings.database_path.parent / output_root
-            result = render_candidate(database, args.candidate_id, output_root=output_root)
+            result = render_candidate(
+                database,
+                args.candidate_id,
+                output_root=output_root,
+                storage=media_storage,
+                storage_root=media_root,
+            )
             print(
                 f"Rendered {result.output_path}; validated={result.validation.valid}; "
                 f"publishing_ready={result.publishing_ready}"
@@ -406,6 +430,10 @@ def main(argv: list[str] | None = None) -> int:
             result = cleanup_partial_artifacts(
                 root, older_than=timedelta(days=args.older_than_days)
             )
+            if media_storage.backend != "local":
+                result["removed_remote_objects"] = media_storage.cleanup_partials(
+                    older_than=timedelta(days=args.older_than_days)
+                )
             print(json.dumps({"storage_root": str(root), **result}, indent=2))
             return 0
         if args.command == "report":
@@ -648,7 +676,7 @@ def _read_eligibility(database: Database, campaign_id: str) -> str:
         connection.close()
 
 
-def _source_add(database: Database, settings: Settings, args: argparse.Namespace) -> int:
+def _source_add(database: Database, settings: Settings, args: argparse.Namespace, storage) -> int:
     authorized = bool(args.rights_confirmed and args.evidence)
     asset = ingest_local_video(
         database,
@@ -658,6 +686,7 @@ def _source_add(database: Database, settings: Settings, args: argparse.Namespace
         authorization_status="AUTHORIZED" if authorized else "PENDING",
         authorization_evidence=args.evidence,
         rights_confirmed=authorized,
+        storage=storage,
     )
     print(
         f"Source {asset.source_id} ingested; rights={asset.authorization_status}; "

@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class ConfigurationError(ValueError):
@@ -39,6 +40,12 @@ class Settings:
     submission_enabled: bool = False
     daily_reel_limit: int = 3
     instagram_target_username: str = "clipnest7876"
+    media_storage_backend: str = "local"
+    s3_endpoint_url: str | None = None
+    s3_bucket: str | None = None
+    s3_access_key_id: str | None = field(default=None, repr=False)
+    s3_secret_access_key: str | None = field(default=None, repr=False)
+    s3_region: str = "auto"
 
     def __post_init__(self) -> None:
         if bool(self.database_url) != bool(self.database_auth_token):
@@ -57,6 +64,39 @@ class Settings:
         if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username):
             raise ConfigurationError("CLIPFORGE_INSTAGRAM_TARGET_USERNAME is invalid")
         object.__setattr__(self, "instagram_target_username", username)
+        storage_backend = self.media_storage_backend.strip().lower()
+        if storage_backend not in {"local", "r2"}:
+            raise ConfigurationError("CLIPFORGE_MEDIA_STORAGE_BACKEND must be local or r2")
+        object.__setattr__(self, "media_storage_backend", storage_backend)
+        cloud_values = (
+            self.s3_endpoint_url,
+            self.s3_bucket,
+            self.s3_access_key_id,
+            self.s3_secret_access_key,
+        )
+        if storage_backend == "r2":
+            if not all(cloud_values):
+                raise ConfigurationError(
+                    "R2 requires endpoint, bucket, access key ID and secret access key"
+                )
+            endpoint = urlsplit(self.s3_endpoint_url or "")
+            if (
+                endpoint.scheme != "https"
+                or not endpoint.hostname
+                or endpoint.username
+                or endpoint.password
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ConfigurationError("R2 endpoint must be an HTTPS origin without credentials")
+            if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", self.s3_bucket or ""):
+                raise ConfigurationError("R2 bucket name is invalid")
+        elif any(cloud_values):
+            raise ConfigurationError(
+                "S3/R2 connection settings require CLIPFORGE_MEDIA_STORAGE_BACKEND=r2"
+            )
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,32}", self.s3_region):
+            raise ConfigurationError("CLIPFORGE_S3_REGION is invalid")
 
     @classmethod
     def from_env(
@@ -112,6 +152,12 @@ class Settings:
             instagram_target_username=env.get(
                 "CLIPFORGE_INSTAGRAM_TARGET_USERNAME", "clipnest7876"
             ),
+            media_storage_backend=env.get("CLIPFORGE_MEDIA_STORAGE_BACKEND", "local"),
+            s3_endpoint_url=env.get("CLIPFORGE_S3_ENDPOINT_URL") or None,
+            s3_bucket=env.get("CLIPFORGE_S3_BUCKET") or None,
+            s3_access_key_id=env.get("CLIPFORGE_S3_ACCESS_KEY_ID") or None,
+            s3_secret_access_key=env.get("CLIPFORGE_S3_SECRET_ACCESS_KEY") or None,
+            s3_region=env.get("CLIPFORGE_S3_REGION", "auto"),
         )
 
     @property
