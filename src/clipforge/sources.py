@@ -16,6 +16,7 @@ from clipforge.operations import check_quota, record_usage
 from clipforge.storage import LocalFilesystemStorage, MediaStorage, StorageError
 
 AuthorizationStatus = Literal["PENDING", "AUTHORIZED", "BLOCKED"]
+SourceKind = Literal["USER_PROVIDED", "CAMPAIGN_PROVIDED", "AUTHORIZED_URL"]
 SUPPORTED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
 
 
@@ -38,6 +39,7 @@ class SourceAsset:
     authorization_evidence: str | None
     storage_backend: str = "local"
     storage_key: str | None = None
+    source_kind: SourceKind = "USER_PROVIDED"
 
     @property
     def publishing_ready(self) -> bool:
@@ -54,9 +56,10 @@ def ingest_local_video(
     authorization_status: AuthorizationStatus = "PENDING",
     authorization_evidence: str | None = None,
     rights_confirmed: bool = False,
+    source_kind: SourceKind = "USER_PROVIDED",
     storage: MediaStorage | None = None,
 ) -> SourceAsset:
-    """Validate, hash, deduplicate and copy a local user-provided video.
+    """Validate, hash, deduplicate and copy a local video into storage.
 
     This accepts filesystem paths only; it never fetches URLs or external content.
     Processing may happen while rights are pending, but `publishing_ready` remains
@@ -64,6 +67,8 @@ def ingest_local_video(
     """
     if authorization_status not in {"PENDING", "AUTHORIZED", "BLOCKED"}:
         raise SourceValidationError("Unsupported authorization status")
+    if source_kind not in {"USER_PROVIDED", "CAMPAIGN_PROVIDED", "AUTHORIZED_URL"}:
+        raise SourceValidationError("Unsupported source kind")
     evidence = authorization_evidence.strip() if authorization_evidence else None
     if authorization_status == "AUTHORIZED" and (not rights_confirmed or not evidence):
         raise SourceValidationError(
@@ -141,7 +146,7 @@ def ingest_local_video(
                 "INSERT INTO ingested_sources (id, sha256, original_name, storage_path, "
                 "media_type, file_size_bytes, duration_seconds, width, height, "
                 "has_audio, authorization_status, authorization_evidence, storage_backend, "
-                "storage_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "storage_key, source_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     source_id,
                     digest,
@@ -157,6 +162,7 @@ def ingest_local_video(
                     evidence,
                     selected_storage.backend,
                     object_key,
+                    source_kind,
                 ),
             )
             connection.commit()
@@ -200,6 +206,7 @@ def ingest_local_video(
             evidence,
             selected_storage.backend,
             object_key,
+            source_kind,
         )
     finally:
         connection.close()
@@ -245,7 +252,7 @@ def get_source(
         row = connection.execute(
             "SELECT id, sha256, original_name, storage_path, file_size_bytes, "
             "duration_seconds, width, height, has_audio, authorization_status, "
-            "authorization_evidence, storage_backend, storage_key "
+            "authorization_evidence, storage_backend, storage_key, source_kind "
             "FROM ingested_sources WHERE id = ?",
             (source_id,),
         ).fetchone()
@@ -279,8 +286,10 @@ def get_source(
         row[7],
         bool(row[8]),
         row[9],
+        row[10],
         row[11],
         row[12],
+        row[13],
     )
 
 

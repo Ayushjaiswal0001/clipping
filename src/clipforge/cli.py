@@ -108,12 +108,17 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("campaign_id")
     campaign_commands.add_parser("monitor", help="refresh expiry state from verified deadlines")
 
-    sources = commands.add_parser("sources", help="ingest and inspect user-provided videos")
+    sources = commands.add_parser("sources", help="ingest and inspect rights-aware media sources")
     source_commands = sources.add_subparsers(dest="source_command", required=True)
     source_add = source_commands.add_parser("add", help="copy a local video into ClipForge storage")
     source_add.add_argument("path", type=Path)
     source_add.add_argument("--rights-confirmed", action="store_true")
     source_add.add_argument("--evidence", default=None)
+    source_add.add_argument(
+        "--source-kind",
+        choices=("USER_PROVIDED", "AUTHORIZED_URL"),
+        default="USER_PROVIDED",
+    )
     source_add.add_argument("--max-duration-seconds", type=float, default=3600)
     source_inspect = source_commands.add_parser("inspect", help="show rights and media metadata")
     source_inspect.add_argument("source_id")
@@ -785,11 +790,13 @@ def _source_add(database: Database, settings: Settings, args: argparse.Namespace
         authorization_status="AUTHORIZED" if authorized else "PENDING",
         authorization_evidence=args.evidence,
         rights_confirmed=authorized,
+        source_kind=args.source_kind,
         storage=storage,
     )
     print(
         f"Source {asset.source_id} ingested; rights={asset.authorization_status}; "
-        f"publishing_ready={asset.publishing_ready}; sha256={asset.sha256}"
+        f"publishing_ready={asset.publishing_ready}; source_kind={asset.source_kind}; "
+        f"sha256={asset.sha256}"
     )
     return 0
 

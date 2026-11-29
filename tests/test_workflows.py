@@ -19,7 +19,7 @@ ACTION_RE = re.compile(r"(?m)^\s+uses:\s+([^@\s]+)@([^\s#]+)")
 
 class WorkflowSafetyTests(unittest.TestCase):
     def test_workflows_exist_and_have_read_only_permissions(self) -> None:
-        self.assertEqual(len(WORKFLOWS), 8)
+        self.assertEqual(len(WORKFLOWS), 9)
         for path in WORKFLOWS:
             with self.subTest(workflow=path.name):
                 content = path.read_text(encoding="utf-8")
@@ -78,6 +78,26 @@ class WorkflowSafetyTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", content)
         self.assertNotIn("schedule:", content)
         self.assertIn("GitHub cron may be delayed", content)
+
+    def test_authorized_sintel_ingestion_is_manual_pinned_and_idempotent(self) -> None:
+        content = (WORKFLOW_DIR / "sintel-source-enqueue.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", content)
+        self.assertNotIn("schedule:", content)
+        self.assertNotIn("push:", content)
+        self.assertRegex(content, r"(?m)^permissions:\r?\n  contents: read\s*$")
+        expected_source_hash = "1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8"
+        self.assertIn(f"SINTEL_SOURCE_SHA256: {expected_source_hash}", content)
+        self.assertIn('SINTEL_SOURCE_SIZE: "129241752"', content)
+        self.assertIn("--source-kind AUTHORIZED_URL", content)
+        self.assertIn("--rights-confirmed", content)
+        self.assertIn("© copyright Blender Foundation | durian.blender.org", content)
+        self.assertIn("uv run --locked clipforge jobs enqueue-transcription", content)
+        self.assertIn(
+            'idempotency_key=f"transcribe:{args.source_id}:small:cpu-int8"',
+            (ROOT / "src" / "clipforge" / "cli.py").read_text(encoding="utf-8"),
+        )
+        self.assertIn('CLIPFORGE_PUBLISHING_ENABLED: "false"', content)
+        self.assertIn('CLIPFORGE_SUBMISSION_ENABLED: "false"', content)
 
     def test_transcription_worker_is_manual_opt_in_and_cloud_secret_gated(self) -> None:
         content = (WORKFLOW_DIR / "operations-recovery.yml").read_text(encoding="utf-8")

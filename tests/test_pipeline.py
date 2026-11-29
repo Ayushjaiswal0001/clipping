@@ -4,7 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -399,6 +399,48 @@ class MediaPipelineTests(unittest.TestCase):
                 authorization_status="AUTHORIZED",
                 authorization_evidence="",
                 rights_confirmed=False,
+            )
+
+    def test_ingestion_preserves_authorized_url_provenance(self):
+        asset = ingest_local_video(
+            self.database,
+            self.sample,
+            storage_root=self.storage,
+            authorization_status="AUTHORIZED",
+            authorization_evidence="CC BY 3.0; excerpt credit retained.",
+            rights_confirmed=True,
+            source_kind="AUTHORIZED_URL",
+        )
+        self.assertEqual(asset.source_kind, "AUTHORIZED_URL")
+        connection = self.database.connect()
+        try:
+            stored_source_kind = connection.execute(
+                "SELECT source_kind FROM ingested_sources WHERE id = ?", (asset.source_id,)
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(stored_source_kind, "AUTHORIZED_URL")
+        self.assertEqual(get_source(self.database, asset.source_id).source_kind, "AUTHORIZED_URL")
+        with self.assertRaises(SourceValidationError):
+            ingest_local_video(
+                self.database,
+                self.sample,
+                storage_root=self.storage,
+                source_kind="UNVERIFIED_URL",
+            )
+
+    def test_source_cli_limits_source_kind_to_verified_ingestion_types(self):
+        args = _parser().parse_args(
+            ["sources", "add", "sintel.mp4", "--source-kind", "AUTHORIZED_URL"]
+        )
+        self.assertEqual(args.source_kind, "AUTHORIZED_URL")
+        with (
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            _parser().parse_args(
+                ["sources", "add", "sintel.mp4", "--source-kind", "CAMPAIGN_PROVIDED"]
             )
 
     def test_ingestion_rejects_unsupported_duration_and_urls(self):
