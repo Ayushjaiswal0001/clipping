@@ -315,7 +315,8 @@ class InstagramPublisher:
                 "a.authorization_status, c.eligibility_status, c.accepting_clips, "
                 "c.expiry_status, c.lifecycle_status, c.rights_verification_status, "
                 "cc.quality_status, src.authorization_status, src.authorization_evidence, "
-                "ra.subtitle_burned_in, ra.width, ra.height, rj.status "
+                "ra.subtitle_burned_in, ra.width, ra.height, rj.status, "
+                "c.allowed_platforms_json "
                 "FROM instagram_accounts a JOIN campaigns c ON c.id = ? "
                 "JOIN clip_candidates cc ON cc.id = ? "
                 "JOIN ingested_sources src ON src.id = cc.source_id "
@@ -335,6 +336,15 @@ class InstagramPublisher:
                 raise PublishingBlocked("Campaign eligibility or lifecycle is not verified")
             if row[8] not in {"ACTIVE", "APPROVED"} or row[9] != "VERIFIED":
                 raise PublishingBlocked("Campaign is not active or rights are not verified")
+            try:
+                allowed_platforms = json.loads(row[17])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise PublishingBlocked("Campaign platform requirements are invalid") from exc
+            if not isinstance(allowed_platforms, list) or not any(
+                isinstance(platform, str) and platform.strip().casefold() == "instagram"
+                for platform in allowed_platforms
+            ):
+                raise PublishingBlocked("Campaign has no verified Instagram platform eligibility")
             if row[10] != "READY":
                 raise PublishingBlocked("Clip candidate has not passed quality review")
             if row[11] != "AUTHORIZED" or not row[12]:

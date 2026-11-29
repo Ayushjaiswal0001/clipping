@@ -14,13 +14,16 @@ from clipforge.campaigns.discovery import _upsert_campaigns
 from clipforge.cli import _campaign_rank, _parser, _terminal_safe_text, main
 from clipforge.config import Settings
 from clipforge.db import Database
+from clipforge.editorial import record_candidate_review
 from clipforge.intelligence import (
     detect_scenes,
     detect_silences,
     generate_clip_candidates,
     score_transcript_candidate,
 )
-from clipforge.operations import QuotaExceeded
+from clipforge.ledger import revenue_report
+from clipforge.operations import QuotaExceeded, analytics_summary
+from clipforge.publishing import InstagramPublisher, TokenVault
 from clipforge.rendering import RenderError, render_candidate, validate_render
 from clipforge.sources import (
     SourceValidationError,
@@ -29,6 +32,7 @@ from clipforge.sources import (
     ingest_local_video,
 )
 from clipforge.storage import StorageError, StoredObject
+from clipforge.submissions import prepare_campaign_submission
 from clipforge.transcription import load_transcript, transcribe_source
 
 
@@ -159,6 +163,58 @@ class MediaPipelineTests(unittest.TestCase):
         alias = _parser().parse_args(["instagram", "auth", "--timeout-seconds", "30"])
         self.assertEqual(alias.instagram_command, "auth")
         self.assertEqual(alias.timeout_seconds, 30)
+
+    def test_clip_review_cli_persists_decision_actor_and_evidence(self):
+        source = self.ingest()
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "INSERT INTO clip_candidates (id, source_id, start_seconds, end_seconds, "
+                "transcript_text, score_components_json, quality_status) "
+                "VALUES ('cli-review-candidate', ?, 0, 4, 'test', '{}', 'NEEDS_REVIEW')",
+                (source.source_id,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with patch.dict("os.environ", {"CLIPFORGE_DATABASE_PATH": str(self.root / "state.db")}):
+            with redirect_stdout(StringIO()) as output:
+                status = main(
+                    [
+                        "clips",
+                        "review",
+                        "cli-review-candidate",
+                        "--decision",
+                        "approve",
+                        "--actor",
+                        "synthetic-cli-reviewer",
+                        "--evidence",
+                        "Reviewed synthetic context and caption timing.",
+                    ]
+                )
+        self.assertEqual(status, 0)
+        self.assertIn("decision=APPROVED", output.getvalue())
+        connection = self.database.connect()
+        try:
+            candidate = connection.execute(
+                "SELECT quality_status FROM clip_candidates WHERE id = 'cli-review-candidate'"
+            ).fetchone()
+            review = connection.execute(
+                "SELECT status, resolved_by, evidence FROM approvals "
+                "WHERE entity_id = 'cli-review-candidate' AND action = 'EDITORIAL_REVIEW'"
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(candidate[0], "READY")
+        self.assertEqual(
+            tuple(review),
+            (
+                "APPROVED",
+                "synthetic-cli-reviewer",
+                "Reviewed synthetic context and caption timing.",
+            ),
+        )
 
     @classmethod
     def setUpClass(cls):
@@ -527,6 +583,23 @@ class MediaPipelineTests(unittest.TestCase):
             connection.commit()
         finally:
             connection.close()
+        with self.assertRaisesRegex(RenderError, "explicit editorial approval"):
+            render_candidate(
+                self.database,
+                "candidate-1",
+                output_root=self.root / "renders",
+                width=270,
+                height=480,
+                minimum_duration_seconds=2,
+                storage_root=self.storage,
+            )
+        record_candidate_review(
+            self.database,
+            "candidate-1",
+            decision="APPROVED",
+            actor="synthetic-test-reviewer",
+            evidence="Reviewed synthetic test framing and captions.",
+        )
         remote_storage = _MemoryObjectStorage()
         rendered = render_candidate(
             self.database,
@@ -627,6 +700,167 @@ class MediaPipelineTests(unittest.TestCase):
             connection.close()
         with self.assertRaisesRegex(RenderError, "quality review"):
             render_candidate(self.database, "pending", output_root=self.root / "renders")
+
+    def test_authorized_synthetic_pipeline_runs_through_mock_storage_and_safe_handoffs(self):
+        source = self.ingest()
+        text = "Stop scrolling. Here is the surprising truth about podcast editing."
+        words = [
+            SimpleNamespace(
+                start=index * 0.45,
+                end=index * 0.45 + 0.4,
+                word=f" {word}",
+                probability=0.95,
+            )
+            for index, word in enumerate(text.split())
+        ]
+        segment = SimpleNamespace(start=0.0, end=7.5, text=text, words=words)
+        info = SimpleNamespace(language="en")
+
+        class FakeModel:
+            def __init__(self, _model, **_kwargs):
+                pass
+
+            def transcribe(self, _audio, **_kwargs):
+                return iter([segment]), info
+
+        transcript = transcribe_source(
+            self.database,
+            source.source_id,
+            model_name="tiny-e2e-fixture",
+            model_factory=FakeModel,
+        )
+        self.assertEqual(transcript.status, "COMPLETE")
+        scenes = detect_scenes(self.database, source.source_id, threshold=0.5)
+        self.assertTrue(scenes)
+        candidates = generate_clip_candidates(
+            self.database,
+            source.source_id,
+            minimum_duration=2,
+            maximum_duration=10,
+        )
+        candidate = next(item for item in candidates if item.quality_status == "READY")
+        record_candidate_review(
+            self.database,
+            candidate.candidate_id,
+            decision="APPROVED",
+            actor="synthetic-e2e-reviewer",
+            evidence="Reviewed locally generated synthetic video, framing and caption timing.",
+        )
+
+        object_storage = _MemoryObjectStorage()
+        rendered = render_candidate(
+            self.database,
+            candidate.candidate_id,
+            output_root=self.root / "e2e-renders",
+            minimum_duration_seconds=2,
+            storage=object_storage,
+            storage_root=self.storage,
+        )
+        self.assertTrue(rendered.validation.valid, rendered.validation.errors)
+        self.assertEqual((rendered.validation.width, rendered.validation.height), (1080, 1920))
+        self.assertTrue(rendered.output_path.is_file())
+        object_key = f"renders/{candidate.candidate_id}/{rendered.sha256}.mp4"
+        self.assertEqual(object_storage.objects[object_key]["sha256"], rendered.sha256)
+
+        campaign = CampaignData(
+            external_campaign_id="synthetic-e2e-campaign",
+            name="Synthetic end-to-end fixture only",
+            url="https://example.test/campaign/synthetic-e2e-campaign",
+        )
+        _upsert_campaigns(self.database, [campaign], adapter_name="test-fixture")
+        connection = self.database.connect()
+        try:
+            campaign_id = connection.execute(
+                "SELECT id FROM campaigns WHERE external_campaign_id = ?",
+                (campaign.external_campaign_id,),
+            ).fetchone()[0]
+            connection.execute(
+                "UPDATE campaigns SET allowed_platforms_json = '[\"instagram\"]', "
+                "eligibility_status = 'ELIGIBLE', accepting_clips = 1, "
+                "expiry_status = 'UNEXPIRED', lifecycle_status = 'ACTIVE', "
+                "rights_verification_status = 'VERIFIED' WHERE id = ?",
+                (campaign_id,),
+            )
+            connection.execute(
+                "INSERT INTO instagram_accounts (id, external_user_id, username, "
+                "account_type, authorization_status) VALUES "
+                "('e2e-account', 'synthetic-user', 'clipnest7876', 'PROFESSIONAL', 'AUTHORIZED')"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        settings = Settings(
+            database_path=self.root / "state.db",
+            publishing_enabled=False,
+            instagram_target_username="clipnest7876",
+        )
+        publisher = InstagramPublisher(
+            self.database,
+            settings,
+            TokenVault(TokenVault.generate_key()),
+            transport=lambda *_args: self.fail("dry-run must not call the Meta API"),
+        )
+        publisher.approve_candidate(
+            candidate.candidate_id,
+            actor="synthetic-e2e-reviewer",
+            evidence="Test fixture only; this is not authorization to publish.",
+        )
+        simulated = publisher.publish_candidate(
+            account_id="e2e-account",
+            campaign_id=campaign_id,
+            candidate_id=candidate.candidate_id,
+            rendered_asset_id=rendered.asset_id,
+            credential_id="no-credential-needed-for-dry-run",
+            media_url="https://media.example.test/synthetic-e2e.mp4",
+            caption="Synthetic pipeline test only.",
+            dry_run=True,
+        )
+        self.assertEqual(simulated.status, "DRY_RUN")
+        self.assertTrue(simulated.simulated)
+
+        with self.assertRaisesRegex(ValueError, "publicly verified campaign post"):
+            prepare_campaign_submission(
+                self.database,
+                campaign_id=campaign_id,
+                post_id="no-real-post",
+            )
+        analytics = analytics_summary(self.database)
+        self.assertEqual(analytics["posts_with_metrics"], 0)
+        earnings = revenue_report(self.database)
+        self.assertEqual(earnings.estimated, {})
+        self.assertEqual(earnings.approved, {})
+        self.assertEqual(earnings.payable, {})
+        self.assertEqual(earnings.paid, {})
+
+    def test_editorial_rejection_cannot_be_reversed_by_a_later_approval(self):
+        source = self.ingest()
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "INSERT INTO clip_candidates (id, source_id, start_seconds, end_seconds, "
+                "transcript_text, score_components_json, quality_status) "
+                "VALUES ('rejected-candidate', ?, 0, 4, 'test', '{}', 'NEEDS_REVIEW')",
+                (source.source_id,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        record_candidate_review(
+            self.database,
+            "rejected-candidate",
+            decision="REJECTED",
+            actor="synthetic-test-reviewer",
+            evidence="Test rejection must remain terminal.",
+        )
+        with self.assertRaisesRegex(ValueError, "cannot be approved"):
+            record_candidate_review(
+                self.database,
+                "rejected-candidate",
+                decision="APPROVED",
+                actor="synthetic-test-reviewer",
+                evidence="This attempt must not reverse the prior rejection.",
+            )
 
 
 if __name__ == "__main__":

@@ -115,6 +115,31 @@ class SubmissionAndLedgerTests(unittest.TestCase):
                 now=self.now,
             )
 
+    def test_submission_preparation_rejects_campaign_without_instagram_platform(self):
+        prepared = prepare_campaign_submission(
+            self.database,
+            campaign_id=self.campaign_id,
+            post_id="post-1",
+            now=self.now,
+        )
+        self.assertEqual(prepared.status, "ACTION_REQUIRED")
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "UPDATE campaigns SET allowed_platforms_json = '[]' WHERE id = ?",
+                (self.campaign_id,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ValueError, "no verified Instagram platform"):
+            prepare_campaign_submission(
+                self.database,
+                campaign_id=self.campaign_id,
+                post_id="post-1",
+                now=self.now,
+            )
+
     def test_estimated_rewards_stay_separate_from_payable_and_paid(self):
         estimated = record_reward(
             self.database,

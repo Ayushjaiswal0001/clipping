@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -38,6 +39,26 @@ def prepare_campaign_submission(
         ).fetchone()
         if post is None or post[2] not in {"PUBLISHED", "VERIFIED"} or not post[0]:
             raise ValueError("A publicly verified campaign post is required")
+        campaign = connection.execute(
+            "SELECT eligibility_status, accepting_clips, expiry_status, "
+            "rights_verification_status, allowed_platforms_json FROM campaigns WHERE id = ?",
+            (campaign_id,),
+        ).fetchone()
+        if campaign is None:
+            raise ValueError("Campaign was not found")
+        if campaign[0] != "ELIGIBLE" or campaign[1] != 1 or campaign[2] == "EXPIRED":
+            raise ValueError("Campaign eligibility or accepting status is unverified")
+        if campaign[3] != "VERIFIED":
+            raise ValueError("Campaign source rights are not verified")
+        try:
+            allowed_platforms = json.loads(campaign[4])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Campaign platform requirements are invalid") from exc
+        if not isinstance(allowed_platforms, list) or not any(
+            isinstance(platform, str) and platform.strip().casefold() == "instagram"
+            for platform in allowed_platforms
+        ):
+            raise ValueError("Campaign has no verified Instagram platform eligibility")
         existing = connection.execute(
             "SELECT id, status FROM submissions WHERE campaign_id = ? AND post_id = ?",
             (campaign_id, post_id),
@@ -51,17 +72,6 @@ def prepare_campaign_submission(
                 now=current,
             )
             return PreparedSubmission(existing[0], campaign_id, post_id, task, existing[1])
-        campaign = connection.execute(
-            "SELECT eligibility_status, accepting_clips, expiry_status, "
-            "rights_verification_status FROM campaigns WHERE id = ?",
-            (campaign_id,),
-        ).fetchone()
-        if campaign is None:
-            raise ValueError("Campaign was not found")
-        if campaign[0] != "ELIGIBLE" or campaign[1] != 1 or campaign[2] == "EXPIRED":
-            raise ValueError("Campaign eligibility or accepting status is unverified")
-        if campaign[3] != "VERIFIED":
-            raise ValueError("Campaign source rights are not verified")
     finally:
         connection.close()
 

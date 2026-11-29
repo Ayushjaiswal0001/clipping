@@ -556,7 +556,8 @@ class PublishingTests(unittest.TestCase):
         connection.execute(
             "UPDATE campaigns SET eligibility_status = 'ELIGIBLE', accepting_clips = 1, "
             "expiry_status = 'UNEXPIRED', lifecycle_status = 'ACTIVE', "
-            "rights_verification_status = 'VERIFIED' WHERE id = ?",
+            "rights_verification_status = 'VERIFIED', "
+            "allowed_platforms_json = '[\"instagram\"]' WHERE id = ?",
             (self.campaign_id,),
         )
         connection.execute(
@@ -644,6 +645,20 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(len(self.calls), call_count)
         self.assertEqual(call_count, 4)
         self.assertNotIn("secret-token", repr(published))
+
+    def test_campaign_without_verified_instagram_platform_is_rejected(self):
+        connection = self.database.connect()
+        try:
+            connection.execute(
+                "UPDATE campaigns SET allowed_platforms_json = '[]' WHERE id = ?",
+                (self.campaign_id,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(PublishingBlocked, "no verified Instagram platform"):
+            self.publisher.publish_candidate(**self._arguments(), dry_run=True)
+        self.assertEqual(self.calls, [])
 
     def test_settings_kill_switch_approval_and_public_media_gates_fail_closed(self):
         with self.assertRaisesRegex(PublishingBlocked, "HTTPS-hosted"):

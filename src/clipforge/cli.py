@@ -22,6 +22,7 @@ from clipforge.campaigns.registry import default_registry
 from clipforge.campaigns.scoring import rank_campaigns
 from clipforge.config import ConfigurationError, Settings
 from clipforge.db import Database, DatabaseError
+from clipforge.editorial import record_candidate_review
 from clipforge.intelligence import detect_scenes, generate_clip_candidates
 from clipforge.ledger import revenue_report
 from clipforge.logging import configure_logging
@@ -127,6 +128,13 @@ def _parser() -> argparse.ArgumentParser:
     clip_generate.add_argument("--maximum-seconds", type=float, default=60)
     clip_list = clip_commands.add_parser("list")
     clip_list.add_argument("--source-id", default=None)
+    clip_review = clip_commands.add_parser(
+        "review", help="record an explicit editorial approval or rejection"
+    )
+    clip_review.add_argument("candidate_id")
+    clip_review.add_argument("--decision", choices=("approve", "reject"), required=True)
+    clip_review.add_argument("--actor", required=True)
+    clip_review.add_argument("--evidence", required=True)
 
     render = commands.add_parser("render", help="render a reviewed clip candidate")
     render.add_argument("candidate_id")
@@ -350,6 +358,20 @@ def main(argv: list[str] | None = None) -> int:
                         f"{candidate.candidate_id}: {candidate.score} {candidate.quality_status}; "
                         f"{candidate.start_seconds:.2f}–{candidate.end_seconds:.2f}s"
                     )
+                return 0
+            if args.clip_command == "review":
+                decision = "APPROVED" if args.decision == "approve" else "REJECTED"
+                review_id = record_candidate_review(
+                    database,
+                    args.candidate_id,
+                    decision=decision,
+                    actor=args.actor,
+                    evidence=args.evidence,
+                )
+                print(
+                    f"Editorial review {review_id}: candidate={args.candidate_id}, "
+                    f"decision={decision}"
+                )
                 return 0
             return _clip_list(database, args.source_id)
         if args.command == "render":

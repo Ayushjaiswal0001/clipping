@@ -124,6 +124,14 @@ def _render_candidate_unlocked(
             raise RenderError("Clip candidate was not found")
         if row[5] != "READY":
             raise RenderError("Candidate must pass quality review before rendering")
+        review = connection.execute(
+            "SELECT status FROM approvals WHERE entity_type = 'clip_candidate' "
+            "AND entity_id = ? AND action = 'EDITORIAL_REVIEW' "
+            "ORDER BY resolved_at DESC, requested_at DESC LIMIT 1",
+            (candidate_id,),
+        ).fetchone()
+        if review is None or review[0] != "APPROVED":
+            raise RenderError("Candidate requires an explicit editorial approval before rendering")
         prior = connection.execute(
             "SELECT id, output_path FROM render_jobs WHERE candidate_id = ?",
             (candidate_id,),
